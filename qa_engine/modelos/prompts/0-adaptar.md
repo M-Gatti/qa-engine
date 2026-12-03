@@ -2,7 +2,7 @@ Adaptação única do qa-engine a este projeto. Faça UMA parte por chat (A, B o
 
 A. Configuração e login
 1. Preencha qa.config.yaml: base_url_env, perfis (nomes e variáveis QA_* que já existem no .env; não leia os valores), ado.organizacao/projeto e navegador.canal se não houver chromium.
-2. Porte o login automático que já existe neste harness para login/login.setup.ts: mesmos passos, credenciais por credenciais(perfil), termine com salvarSessao(page, perfil) (ela já guarda o sessionStorage). Troca de perfil (Marketing/Docente etc.), se fizer parte do login, também entra aqui.
+2. Porte o login automático que já existe neste harness para login/login.setup.ts: mesmos passos, credenciais por credenciais(perfil), termine com salvarSessao(page, perfil) (ela já guarda o sessionStorage). Troca de perfil dentro da mesma conta, se fizer parte do login, também entra aqui (perfis com a mesma "sessao" no qa.config.yaml).
 3. Rode `qa setup --checar` e `qa login --forcar`. Pare quando os perfis disserem "login feito".
 
 B. Prova com uma PBI já fechada
