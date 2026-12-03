@@ -74,6 +74,8 @@ def copiar_modelos(raiz: Path) -> list[str]:
     for origem, destino, sobrescreve in COPIAS:
         if origem == "login/login.setup.ts" and (bruto.get("login") or {}).get("comando"):
             continue  # o projeto tem login próprio
+        if origem == "cursor/qa.mdc" and bruto.get("regra_cursor") is False:
+            continue  # o projeto mantém as regras no AGENTS.md
         base = editor if origem in EDITOR else raiz
         dst = base / destino
         if dst.exists() and not sobrescreve:
