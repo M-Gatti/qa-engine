@@ -17,12 +17,14 @@ qa aplicar <pbi> --hash <h>    anexa só se o hash bater e lê a Task de volta p
 qa status <pbi>     estado da PBI sem rodar nada (com instáveis e falhas recorrentes)
 qa resumo [--dias N]           o período em até 15 linhas: execuções, falhas por tipo, instáveis
 qa limpar <pbi> --task <id>    plano para apagar do PC o que já está anexado na Task (e --hash para apagar)
+qa registrar <pbi>             plano do resultado no Test Plans (e --hash para registrar e conferir)
+qa rodar <pbi> --com-massa     gera a massa do projeto antes de executar
 qa setup            confere o ambiente e copia os modelos para o projeto
 ```
 
 Código de saída: `0` ok, `1` falha de teste ou de etapa, `2` trava ou configuração. Detalhe sempre em arquivo, em `saida/<pbi>/`.
 
-Specs: `0015-qa-cli.md` e `0016-rotinas-e-analise-de-falhas.md` (repositório pessoal de specs). Versão 0.3.
+Specs: `0015`, `0016` e `0017` (repositório pessoal de specs). Versão 0.4.
 
 ## Instalação (Windows, PowerShell, na pasta do projeto de testes)
 
@@ -91,6 +93,18 @@ gestor-vendas: {so: [CT-01, CT-09]}
 
 Cada perfil roda num processo próprio do Playwright; os relatórios são juntados em `saida/<pbi>/<execução>/relatorio.json`. Se o login grava a validade real (`salvarSessao(page, perfil, expiraEm)`), o `qa` usa ela no lugar da idade do arquivo.
 
+## Resultado no Test Plans
+
+`qa registrar <pbi>` monta, a partir da última execução, um resultado por caso de teste do Azure DevOps: o ID vem do título do teste (`CT-01 ...`) e o caso do ADO de `<pasta_testes>/<pbi>/casos-ado.yaml` (`CT-01: 5001`) ou dos arquivos de casos do projeto. Failed se falhou em algum perfil; Passed se passou em todos, com o PDF e os prints do caso anexados. Passed sem evidência, caso sem mapa, sem ponto no plano ou com ponto ambíguo ficam de fora e aparecem no plano. Só o plano configurado em `ado.test_plans.plano_id` é lido e gravado; `--hash` registra, finaliza a Test Run e lê de volta resultado e anexos.
+
+## Massa antes da execução
+
+Casos que dependem de dado (eventos num dia, por exemplo) ficam estáveis quando a massa é criada a cada execução. Com `massa.comando` no `qa.config.yaml`, `qa rodar <pbi> --com-massa` roda o comando antes, com `QA_PBI`, `QA_PERFIS` e `QA_MASSA_SAIDA`; se ele não gravar o json, nada é executado.
+
+## Login Microsoft genérico
+
+`.qa/motor/login-microsoft.ts` (`entrarMicrosoft`) olha a tela e faz o passo que couber até o app dizer que chegou: escolher conta, e-mail, senha, pular cadastro do Authenticator, "continuar conectado"; com MFA por aprovação, espera a pessoa aprovar (`qa login --headed`). Passos próprios do app entram em `extras`. Testado numa tela fictícia da demo (`MS-1`).
+
 ## Análise das falhas
 
 Cada falha sai com o tipo provável, tirado da mensagem de erro: `elemento não encontrado`, `asserção`, `tempo esgotado`, `sessão/login`, `rede/servidor`, `massa/dados` ou `outro`. Toda execução grava `saida/<pbi>/historico.jsonl`; com ele o `qa` aponta:
@@ -133,7 +147,7 @@ qa setup && qa login && qa rodar DEMO-1 && qa plano DEMO-1 --task 101
 
 ```bash
 pip install -e ".[dev]"
-python -m pytest -q          # 33 testes sem navegador + 1 ponta a ponta na demo
+python -m pytest -q          # 39 testes sem navegador + 1 ponta a ponta na demo
 ```
 
 Sem o Chromium do Playwright, use o Chrome instalado: `QA_CANAL=chrome`.

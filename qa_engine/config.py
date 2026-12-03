@@ -45,6 +45,7 @@ class Config:
     tentativas: int = 0
     limite_execucao_s: float = 1800  # por perfil
     login: dict = field(default_factory=dict)  # {comando, env, renovar_env} para login próprio do projeto
+    massa: dict = field(default_factory=dict)  # {comando, env, limite_s}: gera a massa antes de executar
 
     # caminhos
     @property
@@ -151,6 +152,7 @@ def carregar(raiz: Path | None = None) -> Config:
         tentativas=int(bruto.get("tentativas", 0)),
         limite_execucao_s=float(bruto.get("limite_execucao_s", 1800)),
         login=bruto.get("login") or {},
+        massa=bruto.get("massa") or {},
     )
 
 

@@ -92,6 +92,12 @@ def cmd_executar(a) -> int:
     pasta = ex.nova_pasta_execucao(cfg, a.pbi)
     log = pasta / "execucao.log"
     t0 = time.time()
+    if getattr(a, "com_massa", False):
+        cod_m, arq_m = ex.gerar_massa(cfg, a.pbi, perfis, pasta)
+        if cod_m != 0:
+            print(f"massa falhou (código {cod_m}): nada foi executado. Veja: {ex._rel(cfg, pasta / 'massa.log')}")
+            return 1
+        print(f"massa gerada: {ex._rel(cfg, arq_m)}")
     codigo, sem_rel = ex.executar_testes(cfg, a.pbi, perfis, pasta, headed=a.headed, grep=a.grep)
     resumo = rl.ler(pasta / "relatorio.json")
     if sem_rel:
@@ -249,6 +255,33 @@ def cmd_limpar(a) -> int:
     return 0
 
 
+def cmd_registrar(a) -> int:
+    from . import registrar as rg
+    cfg = carregar()
+    cli_tp = rg.cliente(cfg)
+    if a.hash:
+        print(f"qa registrar {a.pbi}: aplicando no plano {cli_tp.plano_id}")
+        linhas = rg.aplicar(cfg, a.pbi, a.hash, cli_tp)
+        print("\n".join(linhas))
+        return 1 if any("DIVERGÊNCIA" in l for l in linhas) else 0
+    plano = rg.montar(cfg, a.pbi, cli_tp)
+    md = rg.gravar(cfg, plano)
+    print(f"qa registrar {a.pbi}: plano {plano['plano_id']} · {plano['nome']}")
+    for i in plano["itens"][:10]:
+        print(f"  {i['resultado']:<7} {i['caso']} -> caso {i['caso_ado']}, ponto {i['ponto']} ({len(i['arquivos'])} anexo(s))")
+    if len(plano["itens"]) > 10:
+        print(f"  ... mais {len(plano['itens']) - 10} em {ex._rel(cfg, md)}")
+    for k, v in plano["fora"].items():
+        if v:
+            print(f"  fora ({k.replace('_', ' ')}): {', '.join(v[:6])}{' ...' if len(v) > 6 else ''}")
+    if not plano["itens"]:
+        print("  nada a registrar")
+        return 2
+    print(f"hash: {plano['hash']}")
+    print(f"para registrar: qa registrar {a.pbi} --hash {plano['hash']}")
+    return 0
+
+
 def montar_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(prog="qa", description="qa-engine: um comando por etapa de QA")
     p.add_argument("--version", action="version", version=f"qa-engine {__version__}")
@@ -270,6 +303,7 @@ def montar_parser() -> argparse.ArgumentParser:
 
     s = sub.add_parser("executar", help="roda os testes da PBI em todos os perfis")
     s.add_argument("pbi")
+    s.add_argument("--com-massa", action="store_true", help="roda o massa.comando do projeto antes")
     s.add_argument("--perfil")
     s.add_argument("--grep", help="só testes cujo título casa com o texto")
     s.add_argument("--headed", action="store_true")
@@ -281,6 +315,7 @@ def montar_parser() -> argparse.ArgumentParser:
     s.add_argument("--grep")
     s.add_argument("--headed", action="store_true")
     s.add_argument("--mesmo-reprovado", action="store_true", help="gera evidência mesmo com falha")
+    s.add_argument("--com-massa", action="store_true", help="roda o massa.comando do projeto antes")
     s.set_defaults(f=cmd_rodar)
 
     s = sub.add_parser("evidencias", help="vídeos por perfil + manuais + PDF de resumo")
@@ -307,6 +342,11 @@ def montar_parser() -> argparse.ArgumentParser:
     s.add_argument("--pasta", help="outra pasta de saída dentro do projeto (ex.: saídas antigas)")
     s.add_argument("--hash", help="hash do plano aprovado")
     s.set_defaults(f=cmd_limpar)
+
+    s = sub.add_parser("registrar", help="resultado da última execução no Test Plans (plano com hash)")
+    s.add_argument("pbi")
+    s.add_argument("--hash", help="hash do plano aprovado")
+    s.set_defaults(f=cmd_registrar)
 
     s = sub.add_parser("status", help="estado da PBI sem rodar nada")
     s.add_argument("pbi")

@@ -172,6 +172,25 @@ def login(cfg: Config, perfis: list[Perfil], forcar: bool = False, headed: bool 
     return (1 if falhou else 0), linhas
 
 
+# ---------- massa ----------
+
+def gerar_massa(cfg: Config, pbi: str, perfis: list[Perfil], pasta: Path) -> tuple[int, Path]:
+    """Roda o comando de massa do projeto. Ele recebe QA_PBI, QA_PERFIS e QA_MASSA_SAIDA (json a gravar)."""
+    if not cfg.massa.get("comando"):
+        raise ErroConfig("defina massa.comando no qa.config.yaml para usar --com-massa")
+    saida = cfg.dir_pbi(pbi) / "massa.json"
+    amb = cfg.ambiente()
+    amb.update({str(k): str(v).format(pbi=pbi) for k, v in (cfg.massa.get("env") or {}).items()})
+    amb.update({"QA_PBI": pbi, "QA_PERFIS": ",".join(p.nome for p in perfis), "QA_MASSA_SAIDA": str(saida),
+                "FORCE_COLOR": "0"})
+    antes = saida.stat().st_mtime if saida.exists() else 0
+    cod = _executar(shlex.split(cfg.massa["comando"], posix=True), cfg.raiz, amb, pasta / "massa.log",
+                    float(cfg.massa.get("limite_s", 900)))
+    if cod == 0 and (not saida.exists() or saida.stat().st_mtime <= antes):
+        cod = 1  # o comando terminou mas não gravou a massa
+    return cod, saida
+
+
 # ---------- filtros por PBI ----------
 
 def filtro_pbi(cfg: Config, pbi: str) -> dict:
