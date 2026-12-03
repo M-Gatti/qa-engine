@@ -19,6 +19,11 @@ class Perfil:
     nome: str
     usuario_env: str | None = None
     senha_env: str | None = None
+    sessao: str = ""                     # arquivo de sessão (perfis que dividem a mesma conta)
+    env: dict = field(default_factory=dict)  # variáveis extras só deste perfil
+
+    def __post_init__(self):
+        self.sessao = self.sessao or self.nome
 
 
 @dataclass
@@ -35,6 +40,10 @@ class Config:
     pasta_manual: str = "evidencias-manuais"
     ado: dict = field(default_factory=dict)
     env: dict = field(default_factory=dict)
+    playwright_config: str = "qa.playwright.config.ts"
+    pasta_sessoes: str = ".auth"
+    tentativas: int = 0
+    login: dict = field(default_factory=dict)  # {comando, env, renovar_env} para login próprio do projeto
 
     # caminhos
     @property
@@ -43,7 +52,7 @@ class Config:
 
     @property
     def dir_auth(self) -> Path:
-        return self.raiz / ".auth"
+        return self.raiz / self.pasta_sessoes
 
     def dir_pbi(self, pbi: str) -> Path:
         return self.dir_saida / pbi
@@ -114,7 +123,9 @@ def carregar(raiz: Path | None = None) -> Config:
         if isinstance(item, str):
             perfis.append(Perfil(nome=item))
         else:
-            perfis.append(Perfil(nome=item["nome"], usuario_env=item.get("usuario_env"), senha_env=item.get("senha_env")))
+            perfis.append(Perfil(nome=item["nome"], usuario_env=item.get("usuario_env"), senha_env=item.get("senha_env"),
+                                 sessao=str(item.get("sessao") or ""),
+                                 env={str(k): str(v) for k, v in (item.get("env") or {}).items()}))
     nomes = [p.nome for p in perfis]
     if len(set(nomes)) != len(nomes):
         raise ErroConfig("perfis com nome repetido")
@@ -134,6 +145,10 @@ def carregar(raiz: Path | None = None) -> Config:
         pasta_manual=evid.get("pasta_manual", "evidencias-manuais"),
         ado=bruto.get("ado") or {},
         env=env,
+        playwright_config=bruto.get("playwright_config", "qa.playwright.config.ts"),
+        pasta_sessoes=bruto.get("pasta_sessoes", ".auth"),
+        tentativas=int(bruto.get("tentativas", 0)),
+        login=bruto.get("login") or {},
     )
 
 

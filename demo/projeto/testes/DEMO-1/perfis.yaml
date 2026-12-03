@@ -1,0 +1,5 @@
+# Quais casos cada perfil roda (ID no título do teste). Sem entrada = todos.
+# perfis: [aluno, docente]     # perfis desta PBI (padrão: todos do qa.config.yaml)
+# ignorar: [CT-09]             # fora da automação para todos (ex.: caso manual)
+aluno:
+  exceto: [CT-03]              # a regra de colegiado é só do docente

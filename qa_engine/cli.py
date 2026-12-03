@@ -62,7 +62,11 @@ def cmd_novo(a) -> int:
         print(f"já existe: {ex._rel(cfg, arq)}")
         return 0
     pasta.mkdir(parents=True, exist_ok=True)
-    arq.write_text(MODELO_TESTE.format(pbi=a.pbi), encoding="utf-8")
+    modelo_projeto = cfg.raiz / cfg.pasta_testes / "_modelo.spec.ts"
+    if modelo_projeto.exists():
+        arq.write_text(modelo_projeto.read_text(encoding="utf-8").replace("{pbi}", a.pbi), encoding="utf-8")
+    else:
+        arq.write_text(MODELO_TESTE.format(pbi=a.pbi), encoding="utf-8")
     (cfg.raiz / cfg.pasta_manual / a.pbi).mkdir(parents=True, exist_ok=True)
     print(f"criado: {ex._rel(cfg, arq)}")
     print(f"vídeos manuais do mobile vão em: {cfg.pasta_manual}/{a.pbi}/")
@@ -71,14 +75,14 @@ def cmd_novo(a) -> int:
 
 def cmd_executar(a) -> int:
     cfg = carregar()
-    perfis = cfg.escolher_perfis(a.perfil)
+    perfis = ex.perfis_da_pbi(cfg, a.pbi, a.perfil)
     pasta_testes = ex.pasta_testes_pbi(cfg, a.pbi)
     if not pasta_testes.exists() or not any(pasta_testes.glob("*.spec.ts")):
         print(f"sem testes em {ex._rel(cfg, pasta_testes)}/ (crie com: qa novo {a.pbi})")
         return 2
-    vencidas = [p for p in perfis if not ex.sessao_valida(cfg, p.nome)]
+    vencidas = [p for p in ex.sessoes(perfis) if not ex.sessao_valida(cfg, p.sessao)]
     if vencidas:
-        print(f"renovando sessão: {', '.join(p.nome for p in vencidas)}")
+        print(f"renovando sessão: {', '.join(p.sessao for p in vencidas)}")
         cod, linhas = ex.login(cfg, vencidas, headed=a.headed)
         if cod != 0:
             print("\n".join(linhas))
@@ -86,20 +90,24 @@ def cmd_executar(a) -> int:
     pasta = ex.nova_pasta_execucao(cfg, a.pbi)
     log = pasta / "execucao.log"
     t0 = time.time()
-    extra = ["--grep", a.grep] if a.grep else []
-    codigo = ex.rodar_playwright(cfg, "testes", perfis, pasta, log, pbi=a.pbi, headed=a.headed, extra=extra)
-    rel = pasta / "relatorio.json"
-    if not rel.exists():
-        print(f"o Playwright não gerou relatório (código {codigo}). Veja: {ex._rel(cfg, log)}")
+    codigo, sem_rel = ex.executar_testes(cfg, a.pbi, perfis, pasta, headed=a.headed, grep=a.grep)
+    resumo = rl.ler(pasta / "relatorio.json")
+    if sem_rel:
+        print(f"o Playwright não gerou relatório para: {', '.join(sem_rel)} (código {codigo}). Veja: {ex._rel(cfg, log)}")
+        if not resumo.casos:
+            return 1
+    if not resumo.casos:
+        print(f"nenhum teste rodou (filtro ou pasta vazia). Veja: {ex._rel(cfg, log)}")
         return 1
-    resumo = rl.ler(rel)
     status = "APROVADO" if resumo.aprovado else "REPROVADO"
+    if sem_rel:
+        status = "REPROVADO"
     print(f"qa executar {a.pbi}: {status} | {resumo.placar()} | {time.time() - t0:.0f}s")
     print("\n".join(rl.linhas_resumo(resumo)))
     print(f"  detalhe: {ex._rel(cfg, pasta)}/ (relatorio.json, execucao.log)")
     if resumo.aprovado:
         print(f"próximo: qa evidencias {a.pbi}")
-    return 0 if resumo.aprovado else 1
+    return 0 if resumo.aprovado and not sem_rel else 1
 
 
 def cmd_rodar(a) -> int:
@@ -160,15 +168,16 @@ def cmd_status(a) -> int:
     cfg = carregar()
     print(f"qa status {a.pbi} ({cfg.projeto})")
     sess = []
-    for p in cfg.perfis:
-        idade = ex.idade_sessao_h(cfg, p.nome)
+    for p in ex.sessoes(cfg.perfis):
+        idade = ex.idade_sessao_h(cfg, p.sessao)
         if idade is None:
-            sess.append(f"{p.nome}: sem sessão")
+            sess.append(f"{p.sessao}: sem sessão")
         else:
-            sess.append(f"{p.nome}: {'ok' if idade < cfg.sessao_validade_horas else 'vencida'} ({idade:.1f}h)")
+            sess.append(f"{p.sessao}: {'ok' if ex.sessao_valida(cfg, p.sessao) else 'vencida'} ({idade:.1f}h)")
     print("  sessões: " + "; ".join(sess))
     testes = list(ex.pasta_testes_pbi(cfg, a.pbi).glob("*.spec.ts"))
-    print(f"  testes: {len(testes)} arquivo(s) em {cfg.pasta_testes}/{a.pbi}/")
+    perfis = [p.nome for p in ex.perfis_da_pbi(cfg, a.pbi, None)]
+    print(f"  testes: {len(testes)} arquivo(s) em {cfg.pasta_testes}/{a.pbi}/ | perfis: {', '.join(perfis)}")
     pasta = ex.ultima_execucao(cfg, a.pbi)
     if pasta:
         r = rl.ler(pasta / "relatorio.json")

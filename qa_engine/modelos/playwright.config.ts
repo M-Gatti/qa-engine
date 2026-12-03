@@ -1,9 +1,11 @@
-// Gerado por "qa setup" (qa-engine). Quem decide perfis, pasta e saída é o comando qa,
+// Gerado por "qa setup" (qa-engine) como qa.playwright.config.ts, ao lado do config do projeto. Quem decide perfis, pasta e saída é o comando qa,
 // pela variável QA_RUN. Para rodar sem o CLI: qa executar <pbi>.
 import { defineConfig } from '@playwright/test';
 import * as path from 'path';
 
-type PerfilRun = { nome: string };
+import * as fs from 'fs';
+
+type PerfilRun = { nome: string; sessao?: string };
 const run = JSON.parse(process.env.QA_RUN ?? '{}') as {
   modo?: 'login' | 'testes';
   pbi?: string;
@@ -13,6 +15,7 @@ const run = JSON.parse(process.env.QA_RUN ?? '{}') as {
   canal?: string;
   pasta_testes?: string;
   auth_dir?: string;
+  tentativas?: number;
 };
 
 const saida = run.saida ?? path.join(__dirname, 'saida', '_avulso');
@@ -31,15 +34,21 @@ const projetos =
     : perfis.map((p) => ({
         name: p.nome,
         testDir: path.join(__dirname, run.pasta_testes ?? 'testes', run.pbi ?? ''),
-        metadata: { perfil: p.nome },
-        use: { storageState: path.join(authDir, `${p.nome}.json`) },
+        metadata: { perfil: p.nome, sessao: p.sessao ?? p.nome },
+        use: sessaoDe(p),
       }));
+
+// sessão do perfil, se já existir (o teste pode trocar com test.use)
+function sessaoDe(p: PerfilRun) {
+  const arquivo = path.join(authDir, `${p.sessao ?? p.nome}.json`);
+  return fs.existsSync(arquivo) ? { storageState: arquivo } : {};
+}
 
 export default defineConfig({
   outputDir: path.join(saida, 'test-results'),
   fullyParallel: false,
   workers: 1, // ordem estável: um vídeo por perfil na ordem dos testes
-  retries: 0,
+  retries: run.tentativas ?? 0,
   timeout: 60_000,
   reporter: [
     ['json', { outputFile: path.join(saida, 'relatorio.json') }],

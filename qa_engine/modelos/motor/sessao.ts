@@ -4,7 +4,7 @@ import * as fs from 'fs';
 import * as path from 'path';
 
 type Run = {
-  perfis?: { nome: string; usuario_env?: string; senha_env?: string }[];
+  perfis?: { nome: string; sessao?: string; usuario_env?: string; senha_env?: string }[];
   auth_dir?: string;
 };
 
@@ -30,17 +30,20 @@ export function credenciais(perfil: string): { usuario: string; senha: string } 
 }
 
 export function arquivoSessao(perfil: string): string {
-  return path.join(run().auth_dir ?? path.join(process.cwd(), '.auth'), `${perfil}.json`);
+  const p = (run().perfis ?? []).find((x) => x.nome === perfil);
+  return path.join(run().auth_dir ?? path.join(process.cwd(), '.auth'), `${p?.sessao ?? perfil}.json`);
 }
 
-/** Salva cookies, localStorage e o sessionStorage da origem atual da página. */
-export async function salvarSessao(page: Page, perfil: string): Promise<string> {
+/** Salva cookies, localStorage e o sessionStorage da origem atual da página.
+ *  expiraEm (epoch ms, opcional): validade real da sessão; o qa login usa no lugar da idade do arquivo. */
+export async function salvarSessao(page: Page, perfil: string, expiraEm?: number): Promise<string> {
   const arquivo = arquivoSessao(perfil);
   fs.mkdirSync(path.dirname(arquivo), { recursive: true });
   const estado = (await page.context().storageState()) as Record<string, unknown>;
   const origem = new URL(page.url()).origin;
   const itens = await page.evaluate(() => JSON.stringify(sessionStorage));
   estado.sessionStorage = [{ origin: origem, itens }];
+  if (expiraEm) estado.qa_expira_em = expiraEm;
   fs.writeFileSync(arquivo, JSON.stringify(estado, null, 2), 'utf-8');
   return arquivo;
 }

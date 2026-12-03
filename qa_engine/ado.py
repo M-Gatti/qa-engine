@@ -81,16 +81,23 @@ class AdoCliente:
             raise ErroApi("anexo enviado sem url na resposta")
         return resp["url"]
 
-    def ligar_anexos(self, wi: int, anexos: list[tuple[str, str]], comentario: str) -> dict:
-        """anexos: lista de (url, comentário do anexo). Uma única atualização com histórico."""
+    def ligar_anexos(self, wi: int, anexos: list[tuple[str, str]], comentario: str, rev: int | None = None) -> dict:
+        """anexos: lista de (url, comentário do anexo). Uma única atualização com histórico.
+        rev: trava de concorrência (a atualização falha se a Task mudou desde a leitura)."""
         self._checar_wi(wi)
-        ops = [
+        ops = [{"op": "test", "path": "/rev", "value": int(rev)}] if rev is not None else []
+        ops += [
             {"op": "add", "path": "/relations/-", "value": {"rel": "AttachedFile", "url": url, "attributes": {"comment": c}}}
             for url, c in anexos
         ]
         if comentario:
             ops.append({"op": "add", "path": "/fields/System.History", "value": comentario})
         return self._req("PATCH", self._url(f"wit/workitems/{int(wi)}"), json.dumps(ops).encode(), "application/json-patch+json")
+
+
+def tamanhos_anexos(work_item: dict) -> dict[str, int]:
+    return {(r.get("attributes") or {}).get("name"): int((r.get("attributes") or {}).get("resourceSize") or -1)
+            for r in work_item.get("relations") or [] if r.get("rel") == "AttachedFile"}
 
 
 def anexos_existentes(work_item: dict) -> list[str]:

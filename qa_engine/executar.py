@@ -1,17 +1,23 @@
-"""Roda o Playwright (login e testes) com saída em arquivo e resumo curto."""
+"""Roda o Playwright (login e testes) com saída em arquivo e resumo curto.
+Testes: um processo por perfil (cada perfil pode ter variáveis próprias e filtro de casos)."""
 from __future__ import annotations
 
 import json
 import os
+import re
+import shlex
 import shutil
 import subprocess
 import time
 from datetime import datetime
 from pathlib import Path
 
-from .config import Config, Perfil
+import yaml
+
+from .config import Config, ErroConfig, Perfil
 
 PONTEIRO_ULTIMA = "ultima.txt"
+ARQUIVO_FILTRO = "perfis.yaml"
 
 
 def _npx() -> str:
@@ -23,68 +29,165 @@ def _qa_run(cfg: Config, modo: str, perfis: list[Perfil], saida: Path, pbi: str 
         {
             "modo": modo,
             "pbi": pbi,
-            "perfis": [{"nome": p.nome, "usuario_env": p.usuario_env, "senha_env": p.senha_env} for p in perfis],
+            "perfis": [{"nome": p.nome, "sessao": p.sessao, "usuario_env": p.usuario_env, "senha_env": p.senha_env}
+                       for p in perfis],
             "saida": str(saida),
             "base_url": cfg.base_url,
             "canal": cfg.canal,
             "pasta_testes": cfg.pasta_testes,
             "auth_dir": str(cfg.dir_auth),
+            "tentativas": cfg.tentativas,
         }
     )
 
 
-def rodar_playwright(cfg: Config, modo: str, perfis: list[Perfil], saida: Path, log: Path,
-                     pbi: str | None = None, headed: bool = False, extra: list[str] | None = None) -> int:
-    saida.mkdir(parents=True, exist_ok=True)
-    amb = cfg.ambiente()
-    amb["QA_RUN"] = _qa_run(cfg, modo, perfis, saida, pbi)
-    amb.setdefault("FORCE_COLOR", "0")
-    cmd = [_npx(), "playwright", "test", "-c", str(cfg.raiz / "playwright.config.ts")]
-    if headed:
-        cmd.append("--headed")
-    cmd += extra or []
+def _executar(cmd: list[str], cwd: Path, amb: dict, log: Path) -> int:
     with open(log, "a", encoding="utf-8") as f:
         f.write(f"\n$ {' '.join(cmd)}  [{datetime.now():%Y-%m-%d %H:%M:%S}]\n")
         f.flush()
-        proc = subprocess.run(cmd, cwd=cfg.raiz, env=amb, stdout=f, stderr=subprocess.STDOUT)
+        exe = shutil.which(cmd[0]) or cmd[0]
+        proc = subprocess.run([exe, *cmd[1:]], cwd=cwd, env=amb, stdout=f, stderr=subprocess.STDOUT)
     return proc.returncode
+
+
+def rodar_playwright(cfg: Config, modo: str, perfis: list[Perfil], saida: Path, log: Path,
+                     pbi: str | None = None, headed: bool = False, extra: list[str] | None = None,
+                     env_extra: dict | None = None) -> int:
+    saida.mkdir(parents=True, exist_ok=True)
+    amb = cfg.ambiente()
+    amb.update(env_extra or {})
+    amb["QA_RUN"] = _qa_run(cfg, modo, perfis, saida, pbi)
+    amb.setdefault("FORCE_COLOR", "0")
+    cmd = [_npx(), "playwright", "test", "-c", str(cfg.raiz / cfg.playwright_config)]
+    if headed:
+        cmd.append("--headed")
+    cmd += extra or []
+    return _executar(cmd, cfg.raiz, amb, log)
 
 
 # ---------- sessões ----------
 
-def idade_sessao_h(cfg: Config, perfil: str) -> float | None:
-    arq = cfg.dir_auth / f"{perfil}.json"
+def arquivo_sessao(cfg: Config, sessao: str) -> Path:
+    return cfg.dir_auth / f"{sessao}.json"
+
+
+def idade_sessao_h(cfg: Config, sessao: str) -> float | None:
+    arq = arquivo_sessao(cfg, sessao)
     if not arq.exists():
         return None
     return (time.time() - arq.stat().st_mtime) / 3600
 
 
-def sessao_valida(cfg: Config, perfil: str) -> bool:
-    idade = idade_sessao_h(cfg, perfil)
-    return idade is not None and idade < cfg.sessao_validade_horas
+def _expira_em(cfg: Config, sessao: str) -> float | None:
+    """Validade gravada pelo login (salvarSessao com expiraEm), em epoch ms."""
+    try:
+        valor = json.loads(arquivo_sessao(cfg, sessao).read_text(encoding="utf-8")).get("qa_expira_em")
+        return float(valor) if valor else None
+    except (OSError, ValueError, AttributeError):
+        return None
+
+
+def sessao_valida(cfg: Config, sessao: str) -> bool:
+    idade = idade_sessao_h(cfg, sessao)
+    if idade is None:
+        return False
+    exp = _expira_em(cfg, sessao)
+    if exp is not None:
+        return exp > (time.time() + 60) * 1000
+    return idade < cfg.sessao_validade_horas
+
+
+def sessoes(perfis: list[Perfil]) -> list[Perfil]:
+    """Um perfil representante por arquivo de sessão (perfis que dividem conta fazem 1 login)."""
+    vistos: dict[str, Perfil] = {}
+    for p in perfis:
+        vistos.setdefault(p.sessao, p)
+    return list(vistos.values())
+
+
+def _login_comando(cfg: Config, rep: Perfil, forcar: bool, log: Path) -> int:
+    lg = cfg.login
+    amb = cfg.ambiente()
+    for k, v in (lg.get("env") or {}).items():
+        amb[str(k)] = str(v).format(sessao=rep.sessao, perfil=rep.nome)
+    if forcar:
+        amb.update({str(k): str(v) for k, v in (lg.get("renovar_env") or {}).items()})
+    amb.setdefault("FORCE_COLOR", "0")
+    cmd = shlex.split(lg["comando"], posix=True)
+    return _executar(cmd, cfg.raiz, amb, log)
 
 
 def login(cfg: Config, perfis: list[Perfil], forcar: bool = False, headed: bool = False) -> tuple[int, list[str]]:
     linhas: list[str] = []
-    pendentes = [p for p in perfis if forcar or not sessao_valida(cfg, p.nome)]
-    for p in perfis:
+    reps = sessoes(perfis)
+    pendentes = [p for p in reps if forcar or not sessao_valida(cfg, p.sessao)]
+    for p in reps:
         if p not in pendentes:
-            linhas.append(f"  OK {p.nome:<14} sessão válida ({idade_sessao_h(cfg, p.nome):.1f}h)")
+            linhas.append(f"  OK {p.sessao:<14} sessão válida ({idade_sessao_h(cfg, p.sessao):.1f}h)")
     if not pendentes:
         return 0, linhas
     saida = cfg.dir_saida / "_login"
     log = saida / "login.log"
     saida.mkdir(parents=True, exist_ok=True)
-    antes = {p.nome: (cfg.dir_auth / f"{p.nome}.json").stat().st_mtime if (cfg.dir_auth / f"{p.nome}.json").exists() else 0
+    antes = {p.sessao: arquivo_sessao(cfg, p.sessao).stat().st_mtime if arquivo_sessao(cfg, p.sessao).exists() else 0
              for p in pendentes}
-    codigo = rodar_playwright(cfg, "login", pendentes, saida, log, headed=headed)
+    codigos: dict[str, int] = {}
+    if cfg.login.get("comando"):
+        for p in pendentes:
+            codigos[p.sessao] = _login_comando(cfg, p, forcar, log)
+    else:
+        cod = rodar_playwright(cfg, "login", pendentes, saida, log, headed=headed)
+        codigos = {p.sessao: cod for p in pendentes}
+    falhou = False
     for p in pendentes:
-        arq = cfg.dir_auth / f"{p.nome}.json"
-        novo = arq.exists() and arq.stat().st_mtime > antes[p.nome]
-        linhas.append(f"  {'OK' if novo else 'x '} {p.nome:<14} {'login feito' if novo else 'login falhou'}")
-    if codigo != 0:
+        arq = arquivo_sessao(cfg, p.sessao)
+        novo = arq.exists() and arq.stat().st_mtime > antes[p.sessao]
+        if novo:
+            txt, ok = "login feito", True
+        elif arq.exists() and codigos[p.sessao] == 0 and not forcar:
+            txt, ok = "sessão conferida pelo login do projeto", True  # o projeto decidiu que ainda vale
+        else:
+            txt, ok = "login falhou", False
+        linhas.append(f"  {'OK' if ok else 'x '} {p.sessao:<14} {txt}")
+        falhou |= not ok
+    if falhou:
         linhas.append(f"  log: {_rel(cfg, log)}")
-    return (0 if codigo == 0 else 1), linhas
+    return (1 if falhou else 0), linhas
+
+
+# ---------- filtros por PBI ----------
+
+def filtro_pbi(cfg: Config, pbi: str) -> dict:
+    arq = pasta_testes_pbi(cfg, pbi) / ARQUIVO_FILTRO
+    if not arq.exists():
+        return {}
+    dados = yaml.safe_load(arq.read_text(encoding="utf-8")) or {}
+    if not isinstance(dados, dict):
+        raise ErroConfig(f"{_rel(cfg, arq)} precisa ser um mapa (perfis, ignorar, <perfil>: {{so|exceto}})")
+    return dados
+
+
+def _alternativa(ids: list[str]) -> str:
+    return "|".join(rf"\b{re.escape(str(i))}\b" for i in ids)
+
+
+def args_filtro(filtro: dict, perfil: str) -> list[str]:
+    regra = filtro.get(perfil) or {}
+    so = list(regra.get("so") or [])
+    fora = list(filtro.get("ignorar") or []) + list(regra.get("exceto") or [])
+    args: list[str] = []
+    if so:
+        args += ["--grep", _alternativa(so)]
+    if fora:
+        args += ["--grep-invert", _alternativa(fora)]
+    return args
+
+
+def perfis_da_pbi(cfg: Config, pbi: str, pedido: str | None) -> list[Perfil]:
+    if pedido:
+        return cfg.escolher_perfis(pedido)
+    nomes = filtro_pbi(cfg, pbi).get("perfis")
+    return cfg.escolher_perfis(",".join(nomes)) if nomes else list(cfg.perfis)
 
 
 # ---------- execuções ----------
@@ -94,6 +197,32 @@ def nova_pasta_execucao(cfg: Config, pbi: str) -> Path:
     pasta.mkdir(parents=True, exist_ok=True)
     (cfg.dir_pbi(pbi) / PONTEIRO_ULTIMA).write_text(pasta.name, encoding="utf-8")
     return pasta
+
+
+def executar_testes(cfg: Config, pbi: str, perfis: list[Perfil], pasta: Path, headed: bool = False,
+                    grep: str | None = None) -> tuple[int, list[str]]:
+    """Um processo do Playwright por perfil; junta os relatórios em pasta/relatorio.json."""
+    log = pasta / "execucao.log"
+    filtro = filtro_pbi(cfg, pbi)
+    suites, duracao, sem_relatorio = [], 0, []
+    pior = 0
+    for p in perfis:
+        sub = pasta / p.nome
+        extra = args_filtro(filtro, p.nome)
+        if grep:
+            extra += ["--grep", grep]
+        cod = rodar_playwright(cfg, "testes", [p], sub, log, pbi=pbi, headed=headed, extra=extra, env_extra=p.env)
+        pior = max(pior, cod)
+        rel = sub / "relatorio.json"
+        if not rel.exists():
+            sem_relatorio.append(p.nome)
+            continue
+        dados = json.loads(rel.read_text(encoding="utf-8"))
+        suites += dados.get("suites", [])
+        duracao += int((dados.get("stats") or {}).get("duration", 0))
+    (pasta / "relatorio.json").write_text(json.dumps({"suites": suites, "stats": {"duration": duracao}}),
+                                          encoding="utf-8")
+    return pior, sem_relatorio
 
 
 def ultima_execucao(cfg: Config, pbi: str) -> Path | None:
