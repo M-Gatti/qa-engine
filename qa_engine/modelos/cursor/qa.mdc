@@ -5,6 +5,7 @@ alwaysApply: true
 - Português do Brasil, respostas curtas.
 - Trabalho mecânico é sempre um comando qa (rodar, evidências, plano, anexar). Nunca faça esses passos à mão nem por MCP.
   qa setup | qa login | qa novo <pbi> | qa rodar <pbi> | qa executar <pbi> | qa evidencias <pbi> | qa plano <pbi> --task <id> | qa aplicar <pbi> --hash <h> | qa status <pbi>
+- No terminal, qa é .venv\Scripts\qa.exe (Windows) ou .venv/bin/qa.
 - Rode o comando uma vez e leia só o resumo impresso (código 0 = ok). Não abra relatorio.json, logs, vídeos, PDFs, .auth/ nem .env.
 - Falhou: leia só a linha do erro; no máximo 2 tentativas de correção, depois pare e me mostre o erro.
 - Não cole saídas longas. Não rode o Playwright direto (npx playwright): use qa.
