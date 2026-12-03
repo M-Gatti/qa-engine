@@ -1,0 +1,279 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "QA: setup",
+      "detail": "confere e prepara o projeto",
+      "type": "process",
+      "command": "${workspaceFolder}/.venv/bin/qa",
+      "windows": {
+        "command": "${workspaceFolder}\\.venv\\Scripts\\qa.exe"
+      },
+      "args": [
+        "setup"
+      ],
+      "options": {
+        "cwd": "${workspaceFolder}"
+      },
+      "problemMatcher": [],
+      "presentation": {
+        "reveal": "always",
+        "panel": "dedicated",
+        "clear": true,
+        "focus": false
+      }
+    },
+    {
+      "label": "QA: login",
+      "detail": "login dos perfis (pula sessão válida)",
+      "type": "process",
+      "command": "${workspaceFolder}/.venv/bin/qa",
+      "windows": {
+        "command": "${workspaceFolder}\\.venv\\Scripts\\qa.exe"
+      },
+      "args": [
+        "login"
+      ],
+      "options": {
+        "cwd": "${workspaceFolder}"
+      },
+      "problemMatcher": [],
+      "presentation": {
+        "reveal": "always",
+        "panel": "dedicated",
+        "clear": true,
+        "focus": false
+      }
+    },
+    {
+      "label": "QA: login com navegador (MFA)",
+      "detail": "refaz o login mostrando o navegador",
+      "type": "process",
+      "command": "${workspaceFolder}/.venv/bin/qa",
+      "windows": {
+        "command": "${workspaceFolder}\\.venv\\Scripts\\qa.exe"
+      },
+      "args": [
+        "login",
+        "--forcar",
+        "--headed"
+      ],
+      "options": {
+        "cwd": "${workspaceFolder}"
+      },
+      "problemMatcher": [],
+      "presentation": {
+        "reveal": "always",
+        "panel": "dedicated",
+        "clear": true,
+        "focus": false
+      }
+    },
+    {
+      "label": "QA: novo",
+      "detail": "cria testes/<pbi>/ com o modelo",
+      "type": "process",
+      "command": "${workspaceFolder}/.venv/bin/qa",
+      "windows": {
+        "command": "${workspaceFolder}\\.venv\\Scripts\\qa.exe"
+      },
+      "args": [
+        "novo",
+        "${input:pbi}"
+      ],
+      "options": {
+        "cwd": "${workspaceFolder}"
+      },
+      "problemMatcher": [],
+      "presentation": {
+        "reveal": "always",
+        "panel": "dedicated",
+        "clear": true,
+        "focus": false
+      }
+    },
+    {
+      "label": "QA: rodar (executar + evidências)",
+      "detail": "o botão do dia a dia",
+      "type": "process",
+      "command": "${workspaceFolder}/.venv/bin/qa",
+      "windows": {
+        "command": "${workspaceFolder}\\.venv\\Scripts\\qa.exe"
+      },
+      "args": [
+        "rodar",
+        "${input:pbi}"
+      ],
+      "options": {
+        "cwd": "${workspaceFolder}"
+      },
+      "problemMatcher": [],
+      "presentation": {
+        "reveal": "always",
+        "panel": "dedicated",
+        "clear": true,
+        "focus": false
+      }
+    },
+    {
+      "label": "QA: executar",
+      "detail": "só roda os testes",
+      "type": "process",
+      "command": "${workspaceFolder}/.venv/bin/qa",
+      "windows": {
+        "command": "${workspaceFolder}\\.venv\\Scripts\\qa.exe"
+      },
+      "args": [
+        "executar",
+        "${input:pbi}"
+      ],
+      "options": {
+        "cwd": "${workspaceFolder}"
+      },
+      "problemMatcher": [],
+      "presentation": {
+        "reveal": "always",
+        "panel": "dedicated",
+        "clear": true,
+        "focus": false
+      }
+    },
+    {
+      "label": "QA: executar com navegador",
+      "detail": "para ver o teste rodando",
+      "type": "process",
+      "command": "${workspaceFolder}/.venv/bin/qa",
+      "windows": {
+        "command": "${workspaceFolder}\\.venv\\Scripts\\qa.exe"
+      },
+      "args": [
+        "executar",
+        "${input:pbi}",
+        "--headed"
+      ],
+      "options": {
+        "cwd": "${workspaceFolder}"
+      },
+      "problemMatcher": [],
+      "presentation": {
+        "reveal": "always",
+        "panel": "dedicated",
+        "clear": true,
+        "focus": false
+      }
+    },
+    {
+      "label": "QA: evidências",
+      "detail": "vídeos por perfil + PDF",
+      "type": "process",
+      "command": "${workspaceFolder}/.venv/bin/qa",
+      "windows": {
+        "command": "${workspaceFolder}\\.venv\\Scripts\\qa.exe"
+      },
+      "args": [
+        "evidencias",
+        "${input:pbi}"
+      ],
+      "options": {
+        "cwd": "${workspaceFolder}"
+      },
+      "problemMatcher": [],
+      "presentation": {
+        "reveal": "always",
+        "panel": "dedicated",
+        "clear": true,
+        "focus": false
+      }
+    },
+    {
+      "label": "QA: plano",
+      "detail": "plano de anexos com hash",
+      "type": "process",
+      "command": "${workspaceFolder}/.venv/bin/qa",
+      "windows": {
+        "command": "${workspaceFolder}\\.venv\\Scripts\\qa.exe"
+      },
+      "args": [
+        "plano",
+        "${input:pbi}",
+        "--task",
+        "${input:task}"
+      ],
+      "options": {
+        "cwd": "${workspaceFolder}"
+      },
+      "problemMatcher": [],
+      "presentation": {
+        "reveal": "always",
+        "panel": "dedicated",
+        "clear": true,
+        "focus": false
+      }
+    },
+    {
+      "label": "QA: aplicar",
+      "detail": "anexa na Task e confere",
+      "type": "process",
+      "command": "${workspaceFolder}/.venv/bin/qa",
+      "windows": {
+        "command": "${workspaceFolder}\\.venv\\Scripts\\qa.exe"
+      },
+      "args": [
+        "aplicar",
+        "${input:pbi}",
+        "--hash",
+        "${input:hash}"
+      ],
+      "options": {
+        "cwd": "${workspaceFolder}"
+      },
+      "problemMatcher": [],
+      "presentation": {
+        "reveal": "always",
+        "panel": "dedicated",
+        "clear": true,
+        "focus": false
+      }
+    },
+    {
+      "label": "QA: status",
+      "detail": "estado da PBI",
+      "type": "process",
+      "command": "${workspaceFolder}/.venv/bin/qa",
+      "windows": {
+        "command": "${workspaceFolder}\\.venv\\Scripts\\qa.exe"
+      },
+      "args": [
+        "status",
+        "${input:pbi}"
+      ],
+      "options": {
+        "cwd": "${workspaceFolder}"
+      },
+      "problemMatcher": [],
+      "presentation": {
+        "reveal": "always",
+        "panel": "dedicated",
+        "clear": true,
+        "focus": false
+      }
+    }
+  ],
+  "inputs": [
+    {
+      "id": "pbi",
+      "type": "promptString",
+      "description": "Número da PBI"
+    },
+    {
+      "id": "task",
+      "type": "promptString",
+      "description": "ID da Task de QA"
+    },
+    {
+      "id": "hash",
+      "type": "promptString",
+      "description": "Hash aprovado (saída do qa plano)"
+    }
+  ]
+}

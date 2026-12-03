@@ -1,0 +1,30 @@
+# qa-engine: configuração do projeto. Valores secretos NUNCA aqui: só nomes de variáveis do .env.
+projeto: meu-projeto
+base_url_env: BASE_URL          # ou base_url: https://...
+pasta_testes: testes            # testes da PBI em testes/<pbi>/*.spec.ts
+saida: saida
+sessao_validade_horas: 8        # sessão mais nova que isso não refaz login
+
+navegador:
+  canal: ""                     # vazio = chromium do Playwright; ou chrome / msedge
+
+perfis:                         # um projeto do Playwright por perfil
+  - nome: aluno
+    usuario_env: QA_ALUNO_USUARIO
+    senha_env: QA_ALUNO_SENHA
+  - nome: docente
+    usuario_env: QA_DOCENTE_USUARIO
+    senha_env: QA_DOCENTE_SENHA
+
+evidencias:
+  video: webm                   # webm (rápido, sem recodificar) ou mp4
+  pasta_manual: evidencias-manuais   # vídeos do mobile em evidencias-manuais/<pbi>/
+
+ado:
+  url_base: https://dev.azure.com
+  organizacao: minha-org
+  projeto: meu-projeto
+  pat_env: ADO_PAT              # escopo: Work Items (Read & write)
+  tipo_task: Task               # só anexa em work item deste tipo
+  limite_anexo_mb: 60           # conferir o limite da organização
+  comentario: "Evidências de QA da PBI {pbi} anexadas ({n} arquivo(s)). Gerado por qa-engine."

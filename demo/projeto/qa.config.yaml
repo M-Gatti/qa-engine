@@ -1,0 +1,25 @@
+# Projeto de demonstração do qa-engine (site em demo/site, Azure DevOps falso em demo/fake_ado.py).
+projeto: demo-qa-engine
+base_url_env: BASE_URL
+pasta_testes: testes
+saida: saida
+sessao_validade_horas: 8
+navegador:
+  canal: ""
+perfis:
+  - nome: aluno
+    usuario_env: QA_ALUNO_USUARIO
+    senha_env: QA_ALUNO_SENHA
+  - nome: docente
+    usuario_env: QA_DOCENTE_USUARIO
+    senha_env: QA_DOCENTE_SENHA
+evidencias:
+  video: webm
+  pasta_manual: evidencias-manuais
+ado:
+  url_base: http://127.0.0.1:8766
+  organizacao: demo-org
+  projeto: demo
+  pat_env: ADO_PAT
+  tipo_task: Task
+  limite_anexo_mb: 60

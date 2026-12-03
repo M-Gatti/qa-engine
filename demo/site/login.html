@@ -1,0 +1,15 @@
+<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><title>Demo QA - Entrar</title>
+<style>body{font-family:sans-serif;max-width:420px;margin:60px auto}label{display:block;margin:12px 0 4px}input{width:100%;padding:8px}button{margin-top:16px;padding:8px 20px}.erro{color:#b00}</style></head>
+<body><h1>Portal Demo</h1>
+<form id="f"><label for="u">Usuário</label><input id="u" autocomplete="username">
+<label for="s">Senha</label><input id="s" type="password" autocomplete="current-password">
+<button type="submit">Entrar</button><p class="erro" id="e" role="alert"></p></form>
+<script>
+const contas={aluno:{senha:'demo-aluno',perfil:'Aluno'},docente:{senha:'demo-docente',perfil:'Docente'}};
+document.getElementById('f').onsubmit=(ev)=>{ev.preventDefault();
+ const u=document.getElementById('u').value, s=document.getElementById('s').value;
+ const c=contas[u]; if(!c||c.senha!==s){document.getElementById('e').textContent='Usuário ou senha inválidos';return;}
+ // sessão só no sessionStorage (como em muitos apps reais): prova a restauração do qa-engine
+ sessionStorage.setItem('token','tk-'+u+'-'+Date.now()); sessionStorage.setItem('perfil',c.perfil);
+ setTimeout(()=>location.href='/inicio.html',300);};
+</script></body></html>
