@@ -337,3 +337,10 @@ perfis: [a]
     cfg = carregar(tmp_path)
     cod, linhas = ex.login(cfg, cfg.perfis)
     assert cod == 1 and "tempo limite" in linhas[0]
+
+
+def test_setup_sem_regra_do_cursor(tmp_path):
+    from qa_engine.setup import copiar_modelos
+    (tmp_path / "qa.config.yaml").write_text("regra_cursor: false\nbase_url: http://x\nperfis: [a]\n", encoding="utf-8")
+    copiar_modelos(tmp_path)
+    assert not (tmp_path / ".cursor/rules/qa.mdc").exists() and (tmp_path / ".vscode/tasks.json").exists()
