@@ -22,4 +22,5 @@ ado:
   projeto: demo
   pat_env: ADO_PAT
   tipo_task: Task
+  prefixo_titulo: "[QA]"
   limite_anexo_mb: 60

@@ -215,3 +215,112 @@ def test_cli_codigos_de_saida(projeto, ado, capsys):
     assert cli.main(["aplicar", "P1", "--hash", "zzz"]) == 2
     assert cli.main(["executar", "P9"]) == 2  # sem testes
     assert cli.main(["status", "P1"]) == 0
+
+
+# ---------- v0.2: filtros, sessões compartilhadas, login do projeto, travas da Task ----------
+
+from qa_engine import executar as ex  # noqa: E402
+
+
+def test_filtro_por_perfil(tmp_path):
+    f = {"ignorar": ["AT-010"], "estudante": {"exceto": ["AT-009"]}, "docente": {"so": ["AT-001", "AT-002"]}}
+    assert ex.args_filtro(f, "estudante") == ["--grep-invert", r"\bAT\-010\b|\bAT\-009\b"]
+    assert ex.args_filtro(f, "docente") == ["--grep", r"\bAT\-001\b|\bAT\-002\b", "--grep-invert", r"\bAT\-010\b"]
+    assert ex.args_filtro({}, "x") == []
+
+
+def test_perfis_da_pbi_e_sessoes_compartilhadas(tmp_path, monkeypatch):
+    (tmp_path / "qa.config.yaml").write_text("""base_url: http://x
+perfis:
+  - nome: estudante
+  - nome: colab-mkt
+    sessao: colaborador
+    env: {QA_PAPEL: colab-mkt}
+  - nome: colab-doc
+    sessao: colaborador
+""", encoding="utf-8")
+    (tmp_path / "testes/P1").mkdir(parents=True)
+    (tmp_path / "testes/P1/perfis.yaml").write_text("perfis: [colab-mkt, colab-doc]\n", encoding="utf-8")
+    cfg = carregar(tmp_path)
+    assert cfg.perfil("colab-mkt").env == {"QA_PAPEL": "colab-mkt"}
+    assert [p.nome for p in ex.perfis_da_pbi(cfg, "P1", None)] == ["colab-mkt", "colab-doc"]
+    assert [p.nome for p in ex.perfis_da_pbi(cfg, "P2", None)] == ["estudante", "colab-mkt", "colab-doc"]
+    assert [p.sessao for p in ex.sessoes(cfg.perfis)] == ["estudante", "colaborador"]
+
+
+def test_login_por_comando_do_projeto(tmp_path, monkeypatch):
+    script = tmp_path / "login.py"
+    script.write_text(
+        "import os, pathlib, json\n"
+        "s = os.environ['QA_PAPEL']\n"
+        "assert os.environ.get('SENHA_X') == 'segredo'\n"
+        "p = pathlib.Path('.auth') / (s + '.json'); p.parent.mkdir(exist_ok=True)\n"
+        "p.write_text(json.dumps({'renovou': os.environ.get('QA_RENOVAR', '')}))\n", encoding="utf-8")
+    (tmp_path / "qa.config.yaml").write_text(f"""base_url: http://x
+login:
+  comando: '"{sys.executable}" login.py'
+  env: {{QA_PAPEL: "{{sessao}}"}}
+  renovar_env: {{QA_RENOVAR: "1"}}
+perfis:
+  - nome: a
+  - nome: b1
+    sessao: b
+  - nome: b2
+    sessao: b
+""".replace("\\", "/"), encoding="utf-8")
+    (tmp_path / ".env").write_text("SENHA_X=segredo\n", encoding="utf-8")
+    monkeypatch.chdir(tmp_path)
+    cfg = carregar(tmp_path)
+    cod, linhas = ex.login(cfg, cfg.perfis)
+    assert cod == 0 and sum("login feito" in l for l in linhas) == 2  # a e b, não b1 e b2
+    cod, linhas = ex.login(cfg, cfg.perfis)
+    assert sum("sessão válida" in l for l in linhas) == 2
+    cod, _ = ex.login(cfg, cfg.perfis, forcar=True)
+    assert json.loads((tmp_path / ".auth/b.json").read_text())["renovou"] == "1"
+
+
+def test_sessao_com_expiracao_gravada(projeto):
+    cfg = carregar()
+    (projeto / ".auth").mkdir()
+    (projeto / ".auth/aluno.json").write_text(json.dumps({"qa_expira_em": 1000}), encoding="utf-8")
+    assert not ex.sessao_valida(cfg, "aluno")  # arquivo novo, mas o token já venceu
+    (projeto / ".auth/aluno.json").write_text(json.dumps({"qa_expira_em": 4102444800000}), encoding="utf-8")
+    assert ex.sessao_valida(cfg, "aluno")
+
+
+def test_prefixo_do_titulo_e_rev(projeto, ado):
+    fake_ado.resetar()
+    cfg_txt = (projeto / "qa.config.yaml").read_text(encoding="utf-8") + '  prefixo_titulo: "[QA]"\n'
+    (projeto / "qa.config.yaml").write_text(cfg_txt, encoding="utf-8")
+    evidencias(projeto)
+    cfg = carregar()
+    assert any("[QA]" in b for b in pl.montar(cfg, "P1", 103).bloqueios)
+    assert not pl.montar(cfg, "P1", 101).bloqueios
+    c = pl.cliente(cfg, 101)
+    with pytest.raises(Exception, match="412"):
+        c.ligar_anexos(101, [], "x", rev=99)
+
+
+def test_setup_com_pasta_editor_e_login_proprio(tmp_path):
+    from qa_engine.setup import copiar_modelos
+    proj = tmp_path / "harness"
+    proj.mkdir()
+    (proj / "qa.config.yaml").write_text('pasta_editor: ".."\nbase_url: http://x\nperfis: [a]\nlogin: {comando: "x"}\n',
+                                         encoding="utf-8")
+    (proj / "playwright.config.ts").write_text("// do projeto", encoding="utf-8")
+    copiar_modelos(proj)
+    tarefas = json.loads((tmp_path / ".vscode/tasks.json").read_text(encoding="utf-8"))
+    t = tarefas["tasks"][0]
+    assert t["options"]["cwd"] == "${workspaceFolder}/harness"
+    assert t["windows"]["command"] == "${workspaceFolder}\\harness\\.venv\\Scripts\\qa.exe"
+    assert (tmp_path / ".cursor/rules/qa.mdc").exists() and (tmp_path / ".cursorignore").exists()
+    assert (proj / "qa.playwright.config.ts").exists()
+    assert (proj / "playwright.config.ts").read_text(encoding="utf-8") == "// do projeto"  # intocado
+    assert not (proj / "login").exists()  # login próprio: sem modelo
+
+
+def test_novo_usa_modelo_do_projeto(projeto, capsys):
+    (projeto / "testes").mkdir()
+    (projeto / "testes/_modelo.spec.ts").write_text("// modelo {pbi}\n", encoding="utf-8")
+    assert cli.main(["novo", "P7"]) == 0
+    assert (projeto / "testes/P7/P7.spec.ts").read_text(encoding="utf-8") == "// modelo P7\n"

@@ -16,7 +16,7 @@ qa setup            confere o ambiente e copia os modelos para o projeto
 
 Código de saída: `0` ok, `1` falha de teste ou de etapa, `2` trava ou configuração. Detalhe sempre em arquivo, em `saida/<pbi>/`.
 
-Spec: `specs/0015-qa-cli.md` (repositório pessoal de specs). Versão 0.1.
+Spec: `specs/0015-qa-cli.md` (repositório pessoal de specs). Versão 0.2.
 
 ## Instalação (Windows, PowerShell, na pasta do projeto de testes)
 
@@ -56,15 +56,45 @@ test('CT-01 Agenda mostra a aula de hoje', async ({ page, perfil }) => {
 
 Vídeos manuais (App Live) vão em `evidencias-manuais/<pbi>/` e entram no PDF e no plano.
 
+## Projeto que já tem Playwright
+
+O qa-engine não mexe no que existe: o config dele é `qa.playwright.config.ts`, e o `qa.config.yaml` aponta para o resto.
+
+```yaml
+pasta_testes: fluxos/web            # testes da PBI em fluxos/web/<pbi>/
+pasta_editor: ".."                  # pasta aberta no Cursor (tasks.json, regra, .cursorignore vão para lá)
+tentativas: 2
+login:                              # usa o login do projeto em vez de login/login.setup.ts
+  comando: npx playwright test -c playwright.config.ts --project setup
+  env: {QA_PAPEL: "{sessao}"}
+  renovar_env: {QA_RENOVAR: "1"}
+perfis:
+  - nome: colaborador-marketing     # dois perfis, uma conta: um login só
+    sessao: colaborador
+    env: {QA_PAPEL: colaborador-marketing}   # variável só deste perfil
+```
+
+Casos que não valem para todos os perfis: `<pasta_testes>/<pbi>/perfis.yaml`.
+
+```yaml
+perfis: [estudante, colaborador-marketing]   # perfis desta PBI
+ignorar: [AT-010]                            # manual
+estudante: {exceto: [AT-009]}
+colaborador-marketing: {so: [AT-001, AT-009]}
+```
+
+Cada perfil roda num processo próprio do Playwright; os relatórios são juntados em `saida/<pbi>/<execução>/relatorio.json`. Se o login grava a validade real (`salvarSessao(page, perfil, expiraEm)`), o `qa` usa ela no lugar da idade do arquivo.
+
 ## Travas
 
 | Trava | Onde |
 |---|---|
 | Só GET, POST e PATCH; só o host, a organização e o projeto do config; só o work item do plano | `ado.AdoCliente` |
 | Token só por variável de ambiente; fora de `repr` e log | `ado.AdoCliente` |
-| Só anexa em work item do tipo configurado (`Task`); bloqueia arquivo acima do limite e plano vazio | `plano.montar` |
+| Só anexa em work item do tipo configurado (`Task`) e com o prefixo de título configurado (`[QA]`); bloqueia arquivo acima do limite e plano vazio | `plano.montar` |
+| Atualização da Task com `test /rev`: se alguém mexeu na Task depois da leitura, nada é gravado | `ado.ligar_anexos` |
 | `aplicar` refaz o plano do disco e da Task: hash diferente, arquivo trocado ou plano já aplicado param tudo | `plano.aplicar` |
-| Leitura de volta: anexo que não aparece na Task vira DIVERGÊNCIA e código 1 | `plano.aplicar` |
+| Leitura de volta: anexo que não aparece na Task, ou com tamanho diferente, vira DIVERGÊNCIA e código 1 | `plano.aplicar` |
 | Execução com falha: evidência com `_REPROVADO` no nome e no PDF; o plano avisa | `evidencias.gerar` |
 
 ## Demo (sem dado real)
@@ -82,11 +112,11 @@ qa setup && qa login && qa rodar DEMO-1 && qa plano DEMO-1 --task 101
 
 ```bash
 pip install -e ".[dev]"
-python -m pytest -q          # 10 testes sem navegador + 1 ponta a ponta na demo
+python -m pytest -q          # 17 testes sem navegador + 1 ponta a ponta na demo
 ```
 
 Sem o Chromium do Playwright, use o Chrome instalado: `QA_CANAL=chrome`.
 
 ## A confirmar antes do primeiro uso real
-- Rotas de anexo e de atualização de work item na API 7.1 e o limite de anexo da organização.
+- Limite de tamanho de anexo da organização (as rotas de anexo e de atualização da API 7.1 batem com um script que já rodou em produção).
 - Validade real da sessão do sistema (ajuste `sessao_validade_horas`).

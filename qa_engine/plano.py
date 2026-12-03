@@ -7,7 +7,7 @@ import os
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from .ado import AdoCliente, ErroTrava, anexos_existentes
+from .ado import AdoCliente, ErroTrava, anexos_existentes, tamanhos_anexos
 from .config import Config, ErroConfig
 
 
@@ -80,6 +80,9 @@ def montar(cfg: Config, pbi: str, task: int, cli: AdoCliente | None = None) -> P
     titulo = campos.get("System.Title", "")
     if tipo != tipo_permitido:
         bloqueios.append(f"work item {task} é '{tipo}', só anexo em '{tipo_permitido}'")
+    prefixo = ado.get("prefixo_titulo", "")
+    if prefixo and not titulo.startswith(prefixo):
+        bloqueios.append(f"título da Task não começa com '{prefixo}'")
     ja = set(anexos_existentes(wi))
 
     arquivos = []
@@ -145,6 +148,7 @@ def aplicar(cfg: Config, pbi: str, hash_aprovado: str, cli: AdoCliente | None = 
     if plano.bloqueios:
         raise ErroTrava("plano bloqueado: " + "; ".join(plano.bloqueios))
 
+    rev = cli.work_item(task).get("rev")
     enviados = []
     for a in plano.a_anexar:
         caminho = Path(a["caminho"])
@@ -153,14 +157,15 @@ def aplicar(cfg: Config, pbi: str, hash_aprovado: str, cli: AdoCliente | None = 
             raise ErroTrava(f"{a['nome']} mudou durante o envio")
         url = cli.enviar_anexo(a["nome"], conteudo)
         enviados.append((url, f"QA {pbi}"))
-    cli.ligar_anexos(task, enviados, plano.comentario)
+    cli.ligar_anexos(task, enviados, plano.comentario, rev=rev)
 
-    # leitura de volta (P1)
-    depois = set(anexos_existentes(cli.work_item(task)))
+    # leitura de volta (P1): nome e tamanho
+    depois = tamanhos_anexos(cli.work_item(task))
     linhas = []
     faltando = []
     for a in plano.a_anexar:
-        ok = a["nome"] in depois
+        tam = depois.get(a["nome"])
+        ok = tam is not None and (tam == -1 or tam == a["bytes"])
         linhas.append(f"  {'OK' if ok else 'x '} {a['nome']}")
         if not ok:
             faltando.append(a["nome"])

@@ -17,8 +17,9 @@ def resetar() -> None:
     ESTADO.clear()
     ESTADO["anexos"] = {}  # id -> (nome, bytes)
     ESTADO["wi"] = {
-        101: {"id": 101, "fields": {"System.WorkItemType": "Task", "System.Title": "QA - DEMO-1"}, "relations": []},
-        102: {"id": 102, "fields": {"System.WorkItemType": "Bug", "System.Title": "Bug da demo"}, "relations": []},
+        101: {"id": 101, "rev": 1, "fields": {"System.WorkItemType": "Task", "System.Title": "[QA] DEMO-1"}, "relations": []},
+        102: {"id": 102, "rev": 1, "fields": {"System.WorkItemType": "Bug", "System.Title": "Bug da demo"}, "relations": []},
+        103: {"id": 103, "rev": 1, "fields": {"System.WorkItemType": "Task", "System.Title": "Task sem prefixo"}, "relations": []},
     }
     ESTADO["historico"] = []
     ESTADO["metodos"] = []
@@ -80,7 +81,11 @@ class Handler(BaseHTTPRequestHandler):
         if self.headers.get("Content-Type") != "application/json-patch+json":
             return self._json(415, {"message": "content-type"})
         wi = ESTADO["wi"][int(m.group(1))]
-        for op in json.loads(self._corpo()):
+        ops = json.loads(self._corpo())
+        for op in ops:
+            if op["op"] == "test" and op["path"] == "/rev" and op["value"] != wi["rev"]:
+                return self._json(412, {"message": "rev mudou"})
+        for op in ops:
             if op["path"] == "/relations/-":
                 aid = op["value"]["url"].rsplit("/", 1)[-1]
                 nome = ESTADO["anexos"][aid][0]
@@ -89,6 +94,7 @@ class Handler(BaseHTTPRequestHandler):
                 wi["relations"].append({"rel": op["value"]["rel"], "url": op["value"]["url"], "attributes": attrs})
             elif op["path"] == "/fields/System.History":
                 ESTADO["historico"].append(op["value"])
+        wi["rev"] += 1
         self._json(200, wi)
 
     def do_DELETE(self):

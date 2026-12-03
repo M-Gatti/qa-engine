@@ -25,7 +25,7 @@ COPIAS = [
     ("prompts/4-corrigir-falha.md", ".qa/prompts/4-corrigir-falha.md", True),
     ("prompts/5-aprovar-plano.md", ".qa/prompts/5-aprovar-plano.md", True),
     ("prompts/0-adaptar.md", ".qa/prompts/0-adaptar.md", True),
-    ("playwright.config.ts", "playwright.config.ts", False),
+    ("playwright.config.ts", "qa.playwright.config.ts", False),
     ("login/login.setup.ts", "login/login.setup.ts", False),
     ("qa.config.exemplo.yaml", ARQUIVO_CONFIG, False),
     ("env.exemplo", ".env.exemplo", True),
@@ -53,20 +53,45 @@ def _cmd(*args: str, cwd: Path | None = None) -> tuple[int, str]:
         return 1, str(e)
 
 
+EDITOR = {"vscode/tasks.json", "cursor/qa.mdc"}  # vão para a pasta aberta no Cursor
+
+
+def _config_bruta(raiz: Path) -> dict:
+    import yaml
+    arq = raiz / ARQUIVO_CONFIG
+    try:
+        return (yaml.safe_load(arq.read_text(encoding="utf-8")) or {}) if arq.exists() else {}
+    except yaml.YAMLError:
+        return {}
+
+
 def copiar_modelos(raiz: Path) -> list[str]:
     linhas = []
     criados, atualizados, mantidos = [], [], []
+    bruto = _config_bruta(raiz)
+    editor = (raiz / str(bruto.get("pasta_editor", "."))).resolve()
+    rel = os.path.relpath(raiz.resolve(), editor).replace(os.sep, "/")
     for origem, destino, sobrescreve in COPIAS:
-        dst = raiz / destino
+        if origem == "login/login.setup.ts" and (bruto.get("login") or {}).get("comando"):
+            continue  # o projeto tem login próprio
+        base = editor if origem in EDITOR else raiz
+        dst = base / destino
         if dst.exists() and not sobrescreve:
             mantidos.append(destino)
             continue
         dst.parent.mkdir(parents=True, exist_ok=True)
         existia = dst.exists()
-        shutil.copyfile(MODELOS / origem, dst)
+        if origem == "vscode/tasks.json" and rel != ".":
+            texto = (MODELOS / origem).read_text(encoding="utf-8")
+            texto = texto.replace("${workspaceFolder}/.venv", "${workspaceFolder}/" + rel + "/.venv")
+            texto = texto.replace("${workspaceFolder}\\\\.venv", "${workspaceFolder}\\\\" + rel.replace("/", "\\\\") + "\\\\.venv")
+            texto = texto.replace('"cwd": "${workspaceFolder}"', '"cwd": "${workspaceFolder}/' + rel + '"')
+            dst.write_text(texto, encoding="utf-8")
+        else:
+            shutil.copyfile(MODELOS / origem, dst)
         (atualizados if existia else criados).append(destino)
     (raiz / ".qa" / "VERSAO").write_text(__version__ + "\n", encoding="utf-8")
-    ci = raiz / ".cursorignore"
+    ci = editor / ".cursorignore"
     atuais = ci.read_text(encoding="utf-8").splitlines() if ci.exists() else []
     novos = [x for x in IGNORAR if x not in atuais]
     if novos:

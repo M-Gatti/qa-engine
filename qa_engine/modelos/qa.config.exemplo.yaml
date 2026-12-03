@@ -8,7 +8,20 @@ sessao_validade_horas: 8        # sessão mais nova que isso não refaz login
 navegador:
   canal: ""                     # vazio = chromium do Playwright; ou chrome / msedge
 
-perfis:                         # um projeto do Playwright por perfil
+tentativas: 0                   # retries do Playwright por teste
+# playwright_config: qa.playwright.config.ts   # padrão; não mexe no config do projeto
+# pasta_sessoes: .auth
+
+# Login próprio do projeto (opcional). Sem isto, o qa usa login/login.setup.ts.
+# login:
+#   comando: npx playwright test -c playwright.config.ts --project setup
+#   env: {QA_PAPEL: "{sessao}"}           # {sessao} e {perfil} são trocados
+#   renovar_env: {QA_RENOVAR: "1"}        # usado no qa login --forcar
+
+perfis:                         # um processo do Playwright por perfil
+# - nome: colaborador-marketing   # perfis que dividem a mesma conta usam "sessao"
+#   sessao: colaborador
+#   env: {QA_PAPEL: colaborador-marketing}
   - nome: aluno
     usuario_env: QA_ALUNO_USUARIO
     senha_env: QA_ALUNO_SENHA
@@ -26,5 +39,6 @@ ado:
   projeto: meu-projeto
   pat_env: ADO_PAT              # escopo: Work Items (Read & write)
   tipo_task: Task               # só anexa em work item deste tipo
+  prefixo_titulo: "[QA]"        # e cujo título comece assim (vazio = não confere)
   limite_anexo_mb: 60           # conferir o limite da organização
   comentario: "Evidências de QA da PBI {pbi} anexadas ({n} arquivo(s)). Gerado por qa-engine."

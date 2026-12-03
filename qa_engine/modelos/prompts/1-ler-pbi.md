@@ -1,6 +1,6 @@
 Etapa 1: ler a PBI informada.
 1. Leia a PBI (descrição, CAs, RGNs, anexos de texto). Não leia comentários antigos nem PBIs ligadas, salvo se um CA depender delas.
-2. Rode `qa novo <pbi>` e escreva testes/<pbi>/PBI.md com, no máximo, 40 linhas:
+2. Rode `qa novo <pbi>` e escreva <pasta_testes>/<pbi>/PBI.md com, no máximo, 40 linhas:
    - CAs e RGNs numerados, uma linha cada, no texto original resumido;
    - perfis afetados (nomes do qa.config.yaml) e plataformas (Web, Android, iOS);
    - o que não dá para testar na web (vai para o mobile manual).

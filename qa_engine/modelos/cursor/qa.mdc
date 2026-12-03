@@ -10,9 +10,10 @@ alwaysApply: true
 - Falhou: leia só a linha do erro; no máximo 2 tentativas de correção, depois pare e me mostre o erro.
 - Não cole saídas longas. Não rode o Playwright direto (npx playwright): use qa.
 - Nada vai para o Azure DevOps sem eu responder "aprovado <hash>".
-- .qa/ é do motor (qa-engine): não edite; ajuste do projeto fica em qa.config.yaml, login/ e testes/.
+- .qa/ é do motor (qa-engine): não edite; ajuste do projeto fica em qa.config.yaml, no login e na pasta de testes.
 
 ## Padrões deste projeto (preencha uma vez)
 - Casos de teste: <arquivo do padrão de casos e script de publicação>
-- Testes web: testes/<pbi>/<pbi>.spec.ts, import de ../../.qa/motor/fixtures; nome do teste = ID do caso + título.
+- Padrão de teste: testes/<pbi>/<pbi>.spec.ts, import de ../../.qa/motor/fixtures e ../../.qa/motor/interacao; nome do teste = ID do caso + título; perfil pela fixture "perfil".
+- Casos por perfil: testes/<pbi>/perfis.yaml.
 - Resumo da PBI: testes/<pbi>/PBI.md (escrito no prompt 1, lido nos seguintes).
