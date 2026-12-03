@@ -4,7 +4,7 @@ import { clicarVisivel, verNaSecao, pausaFinal } from '../../.qa/motor/interacao
 
 test.describe('TODO-1 Lista de tarefas', () => {
   test.beforeEach(async ({ page }) => {
-    await page.goto('/');
+    await page.goto('/todomvc/');
   });
 
   test('CT-01 Adiciona tarefas e mostra o contador', async ({ page }) => {
