@@ -1,5 +1,9 @@
 # qa-engine
 
+[![testes](https://github.com/M-Gatti/qa-engine/actions/workflows/testes.yml/badge.svg)](https://github.com/M-Gatti/qa-engine/actions/workflows/testes.yml)
+
+> Projeto de portfólio de [Marcus Gatti](https://github.com/M-Gatti), QA. Nasceu de um problema real: em times que usam IA para testar, o agente gasta orçamento fazendo passo a passo o que um script faria (rodar, gerar evidência, anexar). Aqui o script executa e a IA só escreve casos e testes. Demonstrado num site fictício, sem dado de nenhum cliente.
+
 Motor de QA com um comando por etapa. Ele roda os testes, gera a evidência e anexa no Azure DevOps sem IA no meio, e imprime só um resumo curto. A IA (Cursor, Claude, outra) entra para escrever casos e testes, não para executar passo a passo.
 
 ```
