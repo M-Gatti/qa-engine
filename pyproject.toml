@@ -6,7 +6,7 @@ build-backend = "setuptools.build_meta"
 name = "qa-engine"
 version = "0.2.0"
 description = "Motor de QA: um comando por etapa (login, executar, evidencias, plano, aplicar) com Playwright e Azure DevOps"
-requires-python = ">=3.11"
+requires-python = ">=3.10"
 dependencies = [
   "PyYAML>=6",
   "fpdf2>=2.7",
