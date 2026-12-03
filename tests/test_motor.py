@@ -223,44 +223,44 @@ from qa_engine import executar as ex  # noqa: E402
 
 
 def test_filtro_por_perfil(tmp_path):
-    f = {"ignorar": ["AT-010"], "estudante": {"exceto": ["AT-009"]}, "docente": {"so": ["AT-001", "AT-002"]}}
-    assert ex.args_filtro(f, "estudante") == ["--grep-invert", r"\bAT\-010\b|\bAT\-009\b"]
-    assert ex.args_filtro(f, "docente") == ["--grep", r"\bAT\-001\b|\bAT\-002\b", "--grep-invert", r"\bAT\-010\b"]
+    f = {"ignorar": ["CT-10"], "cliente": {"exceto": ["CT-09"]}, "docente": {"so": ["CT-01", "CT-02"]}}
+    assert ex.args_filtro(f, "cliente") == ["--grep-invert", r"\bCT\-10\b|\bCT\-09\b"]
+    assert ex.args_filtro(f, "docente") == ["--grep", r"\bCT\-01\b|\bCT\-02\b", "--grep-invert", r"\bCT\-10\b"]
     assert ex.args_filtro({}, "x") == []
 
 
 def test_perfis_da_pbi_e_sessoes_compartilhadas(tmp_path, monkeypatch):
     (tmp_path / "qa.config.yaml").write_text("""base_url: http://x
 perfis:
-  - nome: estudante
-  - nome: colab-mkt
-    sessao: colaborador
-    env: {QA_PAPEL: colab-mkt}
-  - nome: colab-doc
-    sessao: colaborador
+  - nome: cliente
+  - nome: gestor-vendas
+    sessao: gestor
+    env: {PERFIL_ATIVO: gestor-vendas}
+  - nome: gestor-compras
+    sessao: gestor
 """, encoding="utf-8")
     (tmp_path / "testes/P1").mkdir(parents=True)
-    (tmp_path / "testes/P1/perfis.yaml").write_text("perfis: [colab-mkt, colab-doc]\n", encoding="utf-8")
+    (tmp_path / "testes/P1/perfis.yaml").write_text("perfis: [gestor-vendas, gestor-compras]\n", encoding="utf-8")
     cfg = carregar(tmp_path)
-    assert cfg.perfil("colab-mkt").env == {"QA_PAPEL": "colab-mkt"}
-    assert [p.nome for p in ex.perfis_da_pbi(cfg, "P1", None)] == ["colab-mkt", "colab-doc"]
-    assert [p.nome for p in ex.perfis_da_pbi(cfg, "P2", None)] == ["estudante", "colab-mkt", "colab-doc"]
-    assert [p.sessao for p in ex.sessoes(cfg.perfis)] == ["estudante", "colaborador"]
+    assert cfg.perfil("gestor-vendas").env == {"PERFIL_ATIVO": "gestor-vendas"}
+    assert [p.nome for p in ex.perfis_da_pbi(cfg, "P1", None)] == ["gestor-vendas", "gestor-compras"]
+    assert [p.nome for p in ex.perfis_da_pbi(cfg, "P2", None)] == ["cliente", "gestor-vendas", "gestor-compras"]
+    assert [p.sessao for p in ex.sessoes(cfg.perfis)] == ["cliente", "gestor"]
 
 
 def test_login_por_comando_do_projeto(tmp_path, monkeypatch):
     script = tmp_path / "login.py"
     script.write_text(
         "import os, pathlib, json\n"
-        "s = os.environ['QA_PAPEL']\n"
+        "s = os.environ['PERFIL_ATIVO']\n"
         "assert os.environ.get('SENHA_X') == 'segredo'\n"
         "p = pathlib.Path('.auth') / (s + '.json'); p.parent.mkdir(exist_ok=True)\n"
-        "p.write_text(json.dumps({'renovou': os.environ.get('QA_RENOVAR', '')}))\n", encoding="utf-8")
+        "p.write_text(json.dumps({'renovou': os.environ.get('RENOVAR_SESSAO', '')}))\n", encoding="utf-8")
     (tmp_path / "qa.config.yaml").write_text(f"""base_url: http://x
 login:
   comando: '"{sys.executable}" login.py'
-  env: {{QA_PAPEL: "{{sessao}}"}}
-  renovar_env: {{QA_RENOVAR: "1"}}
+  env: {{PERFIL_ATIVO: "{{sessao}}"}}
+  renovar_env: {{RENOVAR_SESSAO: "1"}}
 perfis:
   - nome: a
   - nome: b1

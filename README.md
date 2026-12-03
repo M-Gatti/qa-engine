@@ -61,26 +61,26 @@ Vídeos manuais (App Live) vão em `evidencias-manuais/<pbi>/` e entram no PDF e
 O qa-engine não mexe no que existe: o config dele é `qa.playwright.config.ts`, e o `qa.config.yaml` aponta para o resto.
 
 ```yaml
-pasta_testes: fluxos/web            # testes da PBI em fluxos/web/<pbi>/
+pasta_testes: e2e/web            # testes da PBI em e2e/web/<pbi>/
 pasta_editor: ".."                  # pasta aberta no Cursor (tasks.json, regra, .cursorignore vão para lá)
 tentativas: 2
 login:                              # usa o login do projeto em vez de login/login.setup.ts
   comando: npx playwright test -c playwright.config.ts --project setup
-  env: {QA_PAPEL: "{sessao}"}
-  renovar_env: {QA_RENOVAR: "1"}
+  env: {PERFIL_ATIVO: "{sessao}"}
+  renovar_env: {RENOVAR_SESSAO: "1"}
 perfis:
-  - nome: colaborador-marketing     # dois perfis, uma conta: um login só
-    sessao: colaborador
-    env: {QA_PAPEL: colaborador-marketing}   # variável só deste perfil
+  - nome: gestor-vendas     # dois perfis, uma conta: um login só
+    sessao: gestor
+    env: {PERFIL_ATIVO: gestor-vendas}   # variável só deste perfil
 ```
 
 Casos que não valem para todos os perfis: `<pasta_testes>/<pbi>/perfis.yaml`.
 
 ```yaml
-perfis: [estudante, colaborador-marketing]   # perfis desta PBI
-ignorar: [AT-010]                            # manual
-estudante: {exceto: [AT-009]}
-colaborador-marketing: {so: [AT-001, AT-009]}
+perfis: [cliente, gestor-vendas]   # perfis desta PBI
+ignorar: [CT-10]                            # manual
+cliente: {exceto: [CT-09]}
+gestor-vendas: {so: [CT-01, CT-09]}
 ```
 
 Cada perfil roda num processo próprio do Playwright; os relatórios são juntados em `saida/<pbi>/<execução>/relatorio.json`. Se o login grava a validade real (`salvarSessao(page, perfil, expiraEm)`), o `qa` usa ela no lugar da idade do arquivo.
