@@ -1,0 +1,38 @@
+name: testes
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  testes:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Instala o qa-engine
+        run: pip install -e ".[dev]"
+      - name: Prepara o Playwright para a demo
+        run: |
+          mkdir -p /tmp/pw && cd /tmp/pw && npm init -y >/dev/null && npm i -D @playwright/test >/dev/null
+          npx playwright install --with-deps chromium
+      - name: Testes (unidade + ponta a ponta na demo)
+        run: python -m pytest -q
+      - name: Guarda as evidências da demo se falhar
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: saida-demo
+          path: /tmp/pytest-of-*/**/saida/
+          retention-days: 7
