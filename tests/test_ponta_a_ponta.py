@@ -62,6 +62,9 @@ def test_ponta_a_ponta(tmp_path):
         assert any(re.fullmatch(r"DEMO-1_web_aluno_\d{8}-\d{4}\.webm", n) for n in evid)
         assert any(re.fullmatch(r"DEMO-1_resumo_\d{8}-\d{4}\.pdf", n) for n in evid)
 
+        assert (projeto / "saida/DEMO-1/historico.jsonl").read_text(encoding="utf-8").count("\n") == 5
+        cod, out = qa(projeto, "resumo")
+        assert cod == 0 and "5 testes, 5 passaram" in out, out
         cod, out = qa(projeto, "plano", "DEMO-1", "--task", "101")
         assert cod == 0, out
         h = re.search(r"hash: ([0-9a-f]{12})", out).group(1)
@@ -77,6 +80,12 @@ def test_ponta_a_ponta(tmp_path):
         assert cod == 1, out
         assert "REPROVADO" in out and "x [aluno]" in out and "CT-02" in out
         assert any("_REPROVADO" in p.name for p in (projeto / "saida/DEMO-1/evidencias").iterdir())
+        assert "(elemento não encontrado)" in out, out
+        cod, out = qa(projeto, "limpar", "DEMO-1", "--task", "101")
+        assert cod == 0 and "1 pasta(s) de execução" in out, out  # a 1ª execução (anexada) sai; a última fica
+        h = re.search(r"hash: ([0-9a-f]{12})", out).group(1)
+        cod, out = qa(projeto, "limpar", "DEMO-1", "--hash", h)
+        assert cod == 0 and "apagado" in out, out
     finally:
         site.shutdown()
         ado.shutdown()

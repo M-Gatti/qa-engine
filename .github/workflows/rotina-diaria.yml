@@ -1,0 +1,88 @@
+name: rotina-diaria
+
+# E2E todo dia nos projetos de demonstração, com o próprio qa. Nada de cliente roda aqui.
+on:
+  schedule:
+    - cron: "17 9 * * *"   # 06:17 em Brasília
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: rotina-diaria
+  cancel-in-progress: false
+
+jobs:
+  rodar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    outputs:
+      falhou: ${{ steps.resultado.outputs.falhou }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Instala o qa-engine
+        run: pip install -e .
+      - name: Prepara os projetos
+        run: |
+          mkdir -p /tmp/rotina
+          cp -r demo/projeto /tmp/rotina/demo-agenda && cp demo/projeto/env.demo /tmp/rotina/demo-agenda/.env
+          cp -r demo/todomvc /tmp/rotina/todomvc-publico
+          # histórico acumulado: vem do próprio Pages (404 na primeira vez)
+          BASE="https://${GITHUB_REPOSITORY_OWNER,,}.github.io/${GITHUB_REPOSITORY#*/}/historico"
+          for par in demo-agenda:DEMO-1 todomvc-publico:TODO-1; do
+            proj=${par%%:*}; pbi=${par#*:}
+            mkdir -p /tmp/rotina/$proj/saida/$pbi
+            curl -fsSL "$BASE/$proj/$pbi.jsonl" -o /tmp/rotina/$proj/saida/$pbi/historico.jsonl || rm -f /tmp/rotina/$proj/saida/$pbi/historico.jsonl
+          done
+          (cd demo/site && python -m http.server 8765 --bind 127.0.0.1 >/dev/null 2>&1 &)
+      - name: Roda as suítes
+        id: resultado
+        run: |
+          falhou=0
+          for par in demo-agenda:DEMO-1 todomvc-publico:TODO-1; do
+            proj=${par%%:*}; pbi=${par#*:}
+            cd /tmp/rotina/$proj
+            qa setup >/dev/null || { echo "setup falhou em $proj"; falhou=1; }
+            qa rodar $pbi --mesmo-reprovado || falhou=1
+            qa resumo --dias 1 || true
+            { echo "### $proj"; echo; cat saida/resumo.md; echo; } >> "$GITHUB_STEP_SUMMARY"
+            cd - >/dev/null
+          done
+          echo "falhou=$falhou" >> "$GITHUB_OUTPUT"
+      - name: Monta o site
+        if: always()
+        run: python .github/scripts/montar_pages.py publicar /tmp/rotina/demo-agenda /tmp/rotina/todomvc-publico
+      - uses: actions/upload-pages-artifact@v3
+        if: always()
+        with:
+          path: publicar
+
+  publicar:
+    needs: rodar
+    if: always()
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - id: deploy
+        uses: actions/deploy-pages@v4
+
+  resultado:
+    needs: [rodar, publicar]
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - name: Falha na rotina deixa o job vermelho
+        run: |
+          echo "suítes: ${{ needs.rodar.outputs.falhou == '0' && 'ok' || 'com falha' }}"
+          test "${{ needs.rodar.outputs.falhou }}" = "0"

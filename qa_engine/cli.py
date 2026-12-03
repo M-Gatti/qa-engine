@@ -9,7 +9,9 @@ import time
 from pathlib import Path
 
 from . import __version__
+from . import analise as an
 from . import evidencias as ev
+from . import limpar as lp
 from . import executar as ex
 from . import plano as pl
 from . import relatorio as rl
@@ -80,7 +82,7 @@ def cmd_executar(a) -> int:
     if not pasta_testes.exists() or not any(pasta_testes.glob("*.spec.ts")):
         print(f"sem testes em {ex._rel(cfg, pasta_testes)}/ (crie com: qa novo {a.pbi})")
         return 2
-    vencidas = [p for p in ex.sessoes(perfis) if not ex.sessao_valida(cfg, p.sessao)]
+    vencidas = [p for p in ex.sessoes(perfis) if ex.precisa_login(cfg, p) and not ex.sessao_valida(cfg, p.sessao)]
     if vencidas:
         print(f"renovando sessão: {', '.join(p.sessao for p in vencidas)}")
         cod, linhas = ex.login(cfg, vencidas, headed=a.headed)
@@ -102,8 +104,15 @@ def cmd_executar(a) -> int:
     status = "APROVADO" if resumo.aprovado else "REPROVADO"
     if sem_rel:
         status = "REPROVADO"
+    an.gravar_historico(cfg, a.pbi, pasta, resumo)
     print(f"qa executar {a.pbi}: {status} | {resumo.placar()} | {time.time() - t0:.0f}s")
     print("\n".join(rl.linhas_resumo(resumo)))
+    hist = an.ler_historico(an.arquivo_historico(cfg, a.pbi))
+    inst, rec = an.instaveis(hist), an.recorrentes(hist)
+    if inst:
+        print(f"  instáveis: {len(inst)} (passam e falham entre execuções; veja qa status {a.pbi})")
+    if rec:
+        print(f"  falham sempre: {len(rec)} (3 execuções seguidas)")
     print(f"  detalhe: {ex._rel(cfg, pasta)}/ (relatorio.json, execucao.log)")
     if resumo.aprovado:
         print(f"próximo: qa evidencias {a.pbi}")
@@ -191,11 +200,52 @@ def cmd_status(a) -> int:
     if pj.exists():
         d = json.loads(pj.read_text(encoding="utf-8"))
         print(f"  plano: Task {d['task']}, hash {d['hash']}{' (BLOQUEADO)' if d.get('bloqueios') else ''}")
+    hist = an.ler_historico(an.arquivo_historico(cfg, a.pbi))
+    for perfil, teste in an.instaveis(hist)[:3]:
+        print(f"  instável: [{perfil}] {teste[-70:]}")
+    for perfil, teste, cat in an.recorrentes(hist)[:3]:
+        print(f"  falha sempre: [{perfil}] {teste[-60:]} ({cat})")
     aj = cfg.dir_pbi(a.pbi) / "aplicado.json"
     if aj.exists():
         d = json.loads(aj.read_text(encoding="utf-8"))
         print(f"  aplicado: {len(d['anexados'])} anexo(s) na Task {d['task']}"
               f"{', faltando ' + str(len(d['faltando'])) if d['faltando'] else ''}")
+    return 0
+
+
+def cmd_resumo(a) -> int:
+    cfg = carregar()
+    linhas, dados = an.resumo_periodo(cfg, a.dias)
+    md, h = an.gravar_resumo(cfg, linhas, dados)
+    print("\n".join(linhas))
+    print(f"  arquivo: {ex._rel(cfg, md)} e {ex._rel(cfg, h)}")
+    return 0 if not dados["falharam"] else 1
+
+
+def cmd_limpar(a) -> int:
+    cfg = carregar()
+    if a.hash:
+        n, total = lp.aplicar(cfg, a.pbi, a.hash, lambda task: pl.cliente(cfg, task))
+        print(f"qa limpar {a.pbi}: {n} arquivo(s) apagado(s), {total / 1048576:.1f} MB liberados")
+        return 0
+    if not a.task:
+        print("informe --task <id> (para montar o plano) ou --hash <h> (para aplicar)")
+        return 2
+    plano = lp.montar(cfg, a.pbi, a.task, pl.cliente(cfg, a.task), a.pasta)
+    arq = lp.gravar(cfg, plano, a.pasta)
+    n = len(plano["arquivos"]) + len(plano["pastas"])
+    mb = (sum(x["bytes"] for x in plano["arquivos"]) + sum(x["bytes"] for x in plano["pastas"])) / 1048576
+    print(f"qa limpar {a.pbi}: Task {a.task} | {len(plano['arquivos'])} arquivo(s) anexado(s) e "
+          f"{len(plano['pastas'])} pasta(s) de execução já enviadas | {mb:.1f} MB")
+    for x in (plano["arquivos"] + plano["pastas"])[:6]:
+        print(f"  apagar {x['caminho']}")
+    if n > 6:
+        print(f"  ... lista completa em {ex._rel(cfg, arq)}")
+    if not n:
+        print("  nada a apagar: nenhum arquivo local bate (nome e tamanho) com anexo da Task")
+        return 0
+    print(f"hash: {plano['hash']}")
+    print(f"para apagar: qa limpar {a.pbi} --hash {plano['hash']}")
     return 0
 
 
@@ -246,6 +296,17 @@ def montar_parser() -> argparse.ArgumentParser:
     s.add_argument("pbi")
     s.add_argument("--hash", required=True)
     s.set_defaults(f=cmd_aplicar)
+
+    s = sub.add_parser("resumo", help="resumo das execuções do período (todas as PBIs)")
+    s.add_argument("--dias", type=float, default=1)
+    s.set_defaults(f=cmd_resumo)
+
+    s = sub.add_parser("limpar", help="apaga do PC o que já está anexado na Task (plano com hash)")
+    s.add_argument("pbi")
+    s.add_argument("--task", type=int, help="Task de QA onde as evidências foram anexadas")
+    s.add_argument("--pasta", help="outra pasta de saída dentro do projeto (ex.: saídas antigas)")
+    s.add_argument("--hash", help="hash do plano aprovado")
+    s.set_defaults(f=cmd_limpar)
 
     s = sub.add_parser("status", help="estado da PBI sem rodar nada")
     s.add_argument("pbi")

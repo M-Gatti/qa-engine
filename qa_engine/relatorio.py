@@ -17,6 +17,7 @@ class Caso:
     duracao_ms: int
     inicio: str
     erro: str = ""
+    erro_texto: str = ""  # mensagem completa (sem ANSI), para classificar
     videos: list[str] = field(default_factory=list)
     prints: list[str] = field(default_factory=list)
 
@@ -74,11 +75,13 @@ def _coletar(suite: dict, caminho: list[str], casos: list[Caso], base: Path, niv
         for teste in spec.get("tests", []):
             resultados = teste.get("results") or []
             ultimo = resultados[-1] if resultados else {}
-            erro = ""
+            bruto = ""
             if ultimo.get("error"):
-                erro = primeira_linha(ultimo["error"].get("message", ""))
+                bruto = ultimo["error"].get("message", "")
             elif ultimo.get("errors"):
-                erro = primeira_linha(ultimo["errors"][0].get("message", ""))
+                bruto = ultimo["errors"][0].get("message", "")
+            erro = primeira_linha(bruto)
+            erro_texto = _ANSI.sub("", bruto or "")[:2000]
             videos, prints = [], []
             for a in ultimo.get("attachments", []):
                 if not a.get("path"):
@@ -98,6 +101,7 @@ def _coletar(suite: dict, caminho: list[str], casos: list[Caso], base: Path, niv
                     duracao_ms=int(sum(r.get("duration", 0) for r in resultados)),
                     inicio=ultimo.get("startTime", ""),
                     erro=erro,
+                    erro_texto=erro_texto,
                     videos=videos,
                     prints=prints,
                 )
@@ -121,8 +125,9 @@ def linhas_resumo(resumo: Resumo, max_falhas: int = 8) -> list[str]:
         ok = sum(c.status in ("passou", "instavel") for c in casos)
         marca = "OK " if all(c.status != "falhou" for c in casos) else "FALHA"
         linhas.append(f"  {marca} {perfil:<14} {ok}/{len(casos)}")
+    from .analise import categorizar
     for c in resumo.falhas[:max_falhas]:
-        linhas.append(f"  x [{c.perfil}] {c.titulo}: {c.erro or 'sem mensagem'}")
+        linhas.append(f"  x [{c.perfil}] {c.titulo} ({categorizar(c.erro_texto or c.erro)}): {c.erro or 'sem mensagem'}")
     if len(resumo.falhas) > max_falhas:
         linhas.append(f"  ... mais {len(resumo.falhas) - max_falhas} falha(s) no relatorio.json")
     return linhas

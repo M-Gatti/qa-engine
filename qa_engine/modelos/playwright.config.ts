@@ -53,6 +53,7 @@ export default defineConfig({
   reporter: [
     ['json', { outputFile: path.join(saida, 'relatorio.json') }],
     ['junit', { outputFile: path.join(saida, 'junit.xml') }],
+    ['html', { outputFolder: path.join(saida, 'html'), open: 'never' }],
     ['line'],
   ],
   use: {
