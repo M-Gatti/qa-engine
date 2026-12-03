@@ -112,8 +112,8 @@ def rodar(raiz: Path, instalar: bool = True) -> int:
     print(f"qa setup (qa-engine {__version__}) em {raiz}")
     problemas = 0
 
-    ok_py = sys.version_info >= (3, 11)
-    print(f"  {'OK' if ok_py else 'FALTA'} Python {sys.version.split()[0]}{'' if ok_py else ' (precisa 3.11+)'}")
+    ok_py = sys.version_info >= (3, 10)
+    print(f"  {'OK' if ok_py else 'FALTA'} Python {sys.version.split()[0]}{'' if ok_py else ' (precisa 3.10+)'}")
     problemas += not ok_py
 
     cod, saida = _cmd("node", "--version")
