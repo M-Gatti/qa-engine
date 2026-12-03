@@ -126,9 +126,15 @@ def _login_comando(cfg: Config, rep: Perfil, forcar: bool, log: Path) -> int:
     return _executar(cmd, cfg.raiz, amb, log, float(lg.get("limite_s", 300)))
 
 
+def precisa_login(cfg: Config, p: Perfil) -> bool:
+    return bool(cfg.login.get("comando") or p.usuario_env)
+
+
 def login(cfg: Config, perfis: list[Perfil], forcar: bool = False, headed: bool = False) -> tuple[int, list[str]]:
     linhas: list[str] = []
-    reps = sessoes(perfis)
+    reps = [p for p in sessoes(perfis) if precisa_login(cfg, p)]
+    if not reps:
+        return 0, ["  sem login: perfis sem credenciais"]
     pendentes = [p for p in reps if forcar or not sessao_valida(cfg, p.sessao)]
     for p in reps:
         if p not in pendentes:

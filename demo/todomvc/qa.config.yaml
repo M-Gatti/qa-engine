@@ -1,0 +1,9 @@
+# Suíte E2E contra um site público de prática (TodoMVC de demonstração do Playwright). Sem login.
+projeto: todomvc-publico
+base_url: https://demo.playwright.dev/todomvc
+pasta_testes: testes
+saida: saida
+tentativas: 1
+perfis: [visitante]
+evidencias:
+  video: webm

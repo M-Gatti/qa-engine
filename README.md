@@ -14,13 +14,15 @@ qa executar <pbi>   roda os testes da PBI em todos os perfis (um projeto do Play
 qa evidencias <pbi> 1 vídeo por perfil + vídeos manuais do mobile + PDF de resumo
 qa plano <pbi> --task <id>     o que vai ser anexado na Task de QA, com hash
 qa aplicar <pbi> --hash <h>    anexa só se o hash bater e lê a Task de volta para conferir
-qa status <pbi>     estado da PBI sem rodar nada
+qa status <pbi>     estado da PBI sem rodar nada (com instáveis e falhas recorrentes)
+qa resumo [--dias N]           o período em até 15 linhas: execuções, falhas por tipo, instáveis
+qa limpar <pbi> --task <id>    plano para apagar do PC o que já está anexado na Task (e --hash para apagar)
 qa setup            confere o ambiente e copia os modelos para o projeto
 ```
 
 Código de saída: `0` ok, `1` falha de teste ou de etapa, `2` trava ou configuração. Detalhe sempre em arquivo, em `saida/<pbi>/`.
 
-Spec: `specs/0015-qa-cli.md` (repositório pessoal de specs). Versão 0.2.
+Specs: `0015-qa-cli.md` e `0016-rotinas-e-analise-de-falhas.md` (repositório pessoal de specs). Versão 0.3.
 
 ## Instalação (Windows, PowerShell, na pasta do projeto de testes)
 
@@ -89,6 +91,21 @@ gestor-vendas: {so: [CT-01, CT-09]}
 
 Cada perfil roda num processo próprio do Playwright; os relatórios são juntados em `saida/<pbi>/<execução>/relatorio.json`. Se o login grava a validade real (`salvarSessao(page, perfil, expiraEm)`), o `qa` usa ela no lugar da idade do arquivo.
 
+## Análise das falhas
+
+Cada falha sai com o tipo provável, tirado da mensagem de erro: `elemento não encontrado`, `asserção`, `tempo esgotado`, `sessão/login`, `rede/servidor`, `massa/dados` ou `outro`. Toda execução grava `saida/<pbi>/historico.jsonl`; com ele o `qa` aponta:
+
+- **instáveis:** passaram e falharam nas últimas 5 execuções, ou passaram só na repetição (o `retries` do Playwright esconderia);
+- **falham sempre:** falharam nas últimas 3 execuções seguidas, com o tipo mais comum.
+
+## Limpeza com prova (retenção mínima)
+
+`qa limpar <pbi> --task <id>` só lê a Task e lista o que pode sair do PC: arquivo cujo nome e tamanho batem com um anexo, e pasta de execução cujas evidências (carimbo no nome) já estão na Task. A última execução fica. `qa limpar <pbi> --hash <h>` apaga só se nada mudou. Nunca toca `.auth`, `.env`, testes, casos, config nem o Azure DevOps.
+
+## Rotina diária
+
+O workflow `rotina-diaria` roda todo dia às 06:17 (Brasília) a demo e uma suíte contra o [TodoMVC público do Playwright](https://demo.playwright.dev/todomvc), com o próprio `qa`, e publica no GitHub Pages o resumo, os relatórios do Playwright, as evidências e o histórico acumulado. Resultado: https://m-gatti.github.io/qa-engine/
+
 ## Travas
 
 | Trava | Onde |
@@ -116,7 +133,7 @@ qa setup && qa login && qa rodar DEMO-1 && qa plano DEMO-1 --task 101
 
 ```bash
 pip install -e ".[dev]"
-python -m pytest -q          # 17 testes sem navegador + 1 ponta a ponta na demo
+python -m pytest -q          # 33 testes sem navegador + 1 ponta a ponta na demo
 ```
 
 Sem o Chromium do Playwright, use o Chrome instalado: `QA_CANAL=chrome`.
