@@ -95,6 +95,61 @@ class AdoCliente:
         return self._req("PATCH", self._url(f"wit/workitems/{int(wi)}"), json.dumps(ops).encode(), "application/json-patch+json")
 
 
+class AdoTestPlans(AdoCliente):
+    """Test Plans com trava de plano: só o plano configurado é lido e gravado."""
+
+    def __init__(self, url_base: str, organizacao: str, projeto: str, token: str, plano_id: int):
+        super().__init__(url_base, organizacao, projeto, token, set())
+        if not plano_id:
+            raise ErroTrava("test_plans.plano_id é obrigatório")
+        self.plano_id = int(plano_id)
+
+    def __repr__(self) -> str:
+        return f"AdoTestPlans({self.url_base}/{self.organizacao}/{self.projeto}, plano={self.plano_id})"
+
+    def _api(self, metodo: str, caminho: str, corpo=None, versao: str = API):
+        url = self._url(caminho)
+        url = url.replace(f"api-version={API}", f"api-version={urllib.parse.quote(versao)}")
+        return self._req(metodo, url, json.dumps(corpo).encode() if corpo is not None else None)
+
+    def pontos(self, ids_casos: list[int]) -> list[dict]:
+        if not ids_casos:
+            return []
+        dados = self._api("POST", "test/points", {"pointsFilter": {"testcaseIds": [int(i) for i in ids_casos]}},
+                          f"{API}-preview.2")
+        saida = []
+        for p in (dados or {}).get("points", []):
+            if int(((p.get("testPlan") or {}).get("id")) or 0) != self.plano_id:
+                continue
+            saida.append({"ponto": int(p["id"]), "caso_ado": int((p.get("testCase") or {}).get("id") or 0),
+                          "configuracao": (p.get("configuration") or {}).get("name") or ""})
+        return saida
+
+    def criar_execucao(self, nome: str, pontos: list[int]) -> int:
+        dados = self._api("POST", "test/runs", {"name": nome, "plan": {"id": str(self.plano_id)},
+                                                "pointIds": [int(p) for p in pontos], "automated": False})
+        return int(dados["id"])
+
+    def resultados(self, run_id: int) -> list[dict]:
+        return (self._api("GET", f"test/Runs/{int(run_id)}/results") or {}).get("value", [])
+
+    def atualizar_resultados(self, run_id: int, itens: list[dict]) -> list[dict]:
+        return (self._api("PATCH", f"test/Runs/{int(run_id)}/results", itens, f"{API}-preview.6") or {}).get("value", [])
+
+    def anexar_resultado(self, run_id: int, resultado_id: int, nome: str, conteudo: bytes, comentario: str = "") -> dict:
+        import base64 as b64
+        return self._api("POST", f"test/Runs/{int(run_id)}/Results/{int(resultado_id)}/attachments",
+                         {"stream": b64.b64encode(conteudo).decode(), "fileName": nome, "comment": comentario,
+                          "attachmentType": "GeneralAttachment"}, f"{API}-preview.1")
+
+    def anexos_resultado(self, run_id: int, resultado_id: int) -> list[dict]:
+        return (self._api("GET", f"test/Runs/{int(run_id)}/Results/{int(resultado_id)}/attachments",
+                          versao=f"{API}-preview.1") or {}).get("value", [])
+
+    def finalizar(self, run_id: int) -> dict:
+        return self._api("PATCH", f"test/Runs/{int(run_id)}", {"state": "Completed"})
+
+
 def tamanhos_anexos(work_item: dict) -> dict[str, int]:
     return {(r.get("attributes") or {}).get("name"): int((r.get("attributes") or {}).get("resourceSize") or -1)
             for r in work_item.get("relations") or [] if r.get("rel") == "AttachedFile"}

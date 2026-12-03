@@ -18,6 +18,7 @@ COPIAS = [
     ("motor/sessao.ts", ".qa/motor/sessao.ts", True),
     ("motor/fixtures.ts", ".qa/motor/fixtures.ts", True),
     ("motor/interacao.ts", ".qa/motor/interacao.ts", True),
+    ("motor/login-microsoft.ts", ".qa/motor/login-microsoft.ts", True),
     ("prompts/README.md", ".qa/prompts/README.md", True),
     ("prompts/1-ler-pbi.md", ".qa/prompts/1-ler-pbi.md", True),
     ("prompts/2-casos.md", ".qa/prompts/2-casos.md", True),

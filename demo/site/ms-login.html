@@ -1,0 +1,16 @@
+<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><title>Entrar na sua conta (simulação)</title>
+<style>body{font-family:sans-serif;max-width:420px;margin:60px auto}input{width:100%;padding:8px;margin:8px 0}button{padding:8px 18px}</style></head>
+<body><p><small>Tela fictícia que imita o fluxo de login Microsoft, só para testar o qa-engine.</small></p><div id="tela"></div>
+<script>
+// passos: email -> senha -> (cadastro do autenticador) -> continuar conectado -> app
+const t=document.getElementById('tela'); let email='';
+function emailTela(){t.innerHTML='<h1>Entrar</h1><input name="loginfmt" type="email" aria-label="E-mail"><button id="idSIButton9">Avançar</button>';
+  document.getElementById('idSIButton9').onclick=()=>{email=document.querySelector('[name=loginfmt]').value; setTimeout(senhaTela,200);};}
+function senhaTela(){t.innerHTML='<h1>Insira a senha</h1><input name="passwd" type="password" aria-label="Senha"><button>Entrar</button>';
+  t.querySelector('button').onclick=()=>{const s=document.querySelector('[name=passwd]').value; if(s!=='demo-aluno'){alert('x');return;} setTimeout(autTela,200);};}
+function autTela(){t.innerHTML='<h1>Proteja sua conta</h1><p>Configure o Microsoft Authenticator.</p><a href="#" id="pular">Pular a configuração</a>';
+  document.getElementById('pular').onclick=(e)=>{e.preventDefault(); setTimeout(kmsiTela,200);};}
+function kmsiTela(){t.innerHTML='<h1>Continuar conectado?</h1><button>Não</button><button>Sim</button>';
+  t.querySelectorAll('button')[1].onclick=()=>{sessionStorage.setItem('token','tk-ms-'+email); sessionStorage.setItem('perfil','Aluno'); location.href='/inicio.html';};}
+emailTela();
+</script></body></html>

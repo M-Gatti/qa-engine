@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "qa-engine"
-version = "0.3.1"
+version = "0.4.0"
 description = "Motor de QA: um comando por etapa (login, executar, evidencias, plano, aplicar) com Playwright e Azure DevOps"
 requires-python = ">=3.10"
 dependencies = [

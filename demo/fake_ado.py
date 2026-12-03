@@ -23,6 +23,14 @@ def resetar() -> None:
     }
     ESTADO["historico"] = []
     ESTADO["metodos"] = []
+    # Test Plans: plano 900, casos 5001..5003 com ponto Web; o 5003 também em outro plano (deve ser filtrado)
+    ESTADO["pontos"] = [
+        {"id": 7001, "testCase": {"id": "5001"}, "testPlan": {"id": "900"}, "configuration": {"name": "Web"}},
+        {"id": 7002, "testCase": {"id": "5002"}, "testPlan": {"id": "900"}, "configuration": {"name": "Web"}},
+        {"id": 7003, "testCase": {"id": "5003"}, "testPlan": {"id": "900"}, "configuration": {"name": "Web"}},
+        {"id": 7999, "testCase": {"id": "5003"}, "testPlan": {"id": "111"}, "configuration": {"name": "Web"}},
+    ]
+    ESTADO["runs"] = {}
 
 
 resetar()
@@ -53,6 +61,14 @@ class Handler(BaseHTTPRequestHandler):
         ESTADO["metodos"].append(("GET", self.path))
         if not self._autorizado():
             return
+        caminho = urlparse(self.path).path
+        m = re.match(r"^/[^/]+/[^/]+/_apis/test/Runs/(\d+)/results$", caminho)
+        if m:
+            return self._json(200, {"value": ESTADO["runs"][int(m.group(1))]["results"]})
+        m = re.match(r"^/[^/]+/[^/]+/_apis/test/Runs/(\d+)/Results/(\d+)/attachments$", caminho)
+        if m:
+            r = next(x for x in ESTADO["runs"][int(m.group(1))]["results"] if x["id"] == int(m.group(2)))
+            return self._json(200, {"value": r.get("anexos", [])})
         m = re.match(r"^/[^/]+/[^/]+/_apis/wit/workitems/(\d+)$", urlparse(self.path).path)
         if m and int(m.group(1)) in ESTADO["wi"]:
             return self._json(200, ESTADO["wi"][int(m.group(1))])
@@ -63,6 +79,22 @@ class Handler(BaseHTTPRequestHandler):
         if not self._autorizado():
             return
         u = urlparse(self.path)
+        if u.path.endswith("/_apis/test/points"):
+            filtro = json.loads(self._corpo())["pointsFilter"]["testcaseIds"]
+            return self._json(200, {"points": [p for p in ESTADO["pontos"] if int(p["testCase"]["id"]) in filtro]})
+        if u.path.endswith("/_apis/test/runs"):
+            corpo = json.loads(self._corpo())
+            rid = 300 + len(ESTADO["runs"])
+            ESTADO["runs"][rid] = {"name": corpo["name"], "plan": corpo["plan"]["id"], "state": "InProgress",
+                                   "results": [{"id": 100000 + i, "testPoint": {"id": str(pid)}, "outcome": "None"}
+                                               for i, pid in enumerate(corpo["pointIds"])]}
+            return self._json(200, {"id": rid})
+        m = re.match(r"^/[^/]+/[^/]+/_apis/test/Runs/(\d+)/Results/(\d+)/attachments$", u.path)
+        if m:
+            corpo = json.loads(self._corpo())
+            r = next(x for x in ESTADO["runs"][int(m.group(1))]["results"] if x["id"] == int(m.group(2)))
+            r.setdefault("anexos", []).append({"fileName": corpo["fileName"], "size": len(corpo["stream"])})
+            return self._json(200, {"id": len(r["anexos"])})
         if u.path.endswith("/_apis/wit/attachments"):
             nome = parse_qs(u.query).get("fileName", ["sem-nome"])[0]
             aid = str(uuid.uuid4())
@@ -75,7 +107,19 @@ class Handler(BaseHTTPRequestHandler):
         ESTADO["metodos"].append(("PATCH", self.path))
         if not self._autorizado():
             return
-        m = re.match(r"^/[^/]+/[^/]+/_apis/wit/workitems/(\d+)$", urlparse(self.path).path)
+        caminho = urlparse(self.path).path
+        m = re.match(r"^/[^/]+/[^/]+/_apis/test/Runs/(\d+)/results$", caminho)
+        if m:
+            run = ESTADO["runs"][int(m.group(1))]
+            for upd in json.loads(self._corpo()):
+                r = next(x for x in run["results"] if x["id"] == upd["id"])
+                r.update({"outcome": upd["outcome"], "state": upd.get("state"), "comment": upd.get("comment")})
+            return self._json(200, {"value": run["results"]})
+        m = re.match(r"^/[^/]+/[^/]+/_apis/test/Runs/(\d+)$", caminho)
+        if m:
+            ESTADO["runs"][int(m.group(1))].update(json.loads(self._corpo()))
+            return self._json(200, {"id": int(m.group(1))})
+        m = re.match(r"^/[^/]+/[^/]+/_apis/wit/workitems/(\d+)$", caminho)
         if not m or int(m.group(1)) not in ESTADO["wi"]:
             return self._json(404, {"message": "não encontrado"})
         if self.headers.get("Content-Type") != "application/json-patch+json":

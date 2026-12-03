@@ -72,6 +72,10 @@ def test_ponta_a_ponta(tmp_path):
         assert cod == 0 and out.count(" OK ") == 4, out
         assert len(fake_ado.ESTADO["wi"][101]["relations"]) == 4
 
+        # login Microsoft genérico numa tela fictícia
+        cod, out = qa(projeto, "executar", "MS-1", "--perfil", "aluno")
+        assert cod == 0 and "APROVADO | 1/1" in out, out
+
         # um teste quebrado: código 1, resumo com a falha, evidência marcada REPROVADO
         spec = projeto / "testes/DEMO-1/DEMO-1.spec.ts"
         spec.write_text(spec.read_text(encoding="utf-8").replace("Aula de Cálculo I", "Aula que não existe"),
