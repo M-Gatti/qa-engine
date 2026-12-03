@@ -13,7 +13,7 @@ test.describe('TODO-1 Lista de tarefas', () => {
       await nova.fill(t);
       await nova.press('Enter');
     }
-    await verNaSecao(page.getByRole('list'), 'Rodar a regressão');
+    await verNaSecao(page.locator('ul.todo-list'), 'Rodar a regressão');
     await expect(page.getByTestId('todo-count')).toHaveText(/2 items? left/);
     await pausaFinal(page);
   });
@@ -27,7 +27,7 @@ test.describe('TODO-1 Lista de tarefas', () => {
     await page.getByTestId('todo-item').filter({ hasText: 'Anexar evidências' }).getByRole('checkbox').check();
     await clicarVisivel(page.getByRole('link', { name: 'Completed' }));
     await expect(page.getByTestId('todo-item')).toHaveCount(1);
-    await verNaSecao(page.getByRole('list'), 'Anexar evidências');
+    await verNaSecao(page.locator('ul.todo-list'), 'Anexar evidências');
     await pausaFinal(page);
   });
 
