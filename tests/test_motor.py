@@ -324,3 +324,16 @@ def test_novo_usa_modelo_do_projeto(projeto, capsys):
     (projeto / "testes/_modelo.spec.ts").write_text("// modelo {pbi}\n", encoding="utf-8")
     assert cli.main(["novo", "P7"]) == 0
     assert (projeto / "testes/P7/P7.spec.ts").read_text(encoding="utf-8") == "// modelo P7\n"
+
+
+def test_login_que_trava_para_no_tempo_limite(tmp_path, monkeypatch):
+    (tmp_path / "qa.config.yaml").write_text(f"""base_url: http://x
+login:
+  comando: '"{sys.executable}" -c "import time; time.sleep(30)"'
+  limite_s: 1
+perfis: [a]
+""".replace("\\\\", "/"), encoding="utf-8")
+    monkeypatch.chdir(tmp_path)
+    cfg = carregar(tmp_path)
+    cod, linhas = ex.login(cfg, cfg.perfis)
+    assert cod == 1 and "tempo limite" in linhas[0]

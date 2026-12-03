@@ -142,7 +142,9 @@ def rodar(raiz: Path, instalar: bool = True) -> int:
                 print(f"  FALTA @playwright/test: npm install falhou ({s2.splitlines()[-1] if s2 else ''})")
         if tem_pw:
             c3, s3 = _cmd("npx", "playwright", "--version", cwd=raiz)
-            print(f"  {'OK' if c3 == 0 else 'FALTA'} Playwright {s3.split()[-1] if c3 == 0 and s3 else ''}")
+            import re
+            versao = re.search(r"Version ([\d.]+)", s3 or "")
+            print(f"  {'OK' if c3 == 0 else 'FALTA'} Playwright {versao.group(1) if versao else ''}")
             if instalar and os.environ.get("PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD") == "1":
                 print("  AVISO navegadores não instalados (PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1)")
             elif instalar:

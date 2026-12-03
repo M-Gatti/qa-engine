@@ -41,12 +41,20 @@ def _qa_run(cfg: Config, modo: str, perfis: list[Perfil], saida: Path, pbi: str 
     )
 
 
-def _executar(cmd: list[str], cwd: Path, amb: dict, log: Path) -> int:
+TEMPO_LIMITE = 124  # código de saída quando o processo passa do tempo
+
+
+def _executar(cmd: list[str], cwd: Path, amb: dict, log: Path, limite_s: float | None = None) -> int:
     with open(log, "a", encoding="utf-8") as f:
         f.write(f"\n$ {' '.join(cmd)}  [{datetime.now():%Y-%m-%d %H:%M:%S}]\n")
         f.flush()
         exe = shutil.which(cmd[0]) or cmd[0]
-        proc = subprocess.run([exe, *cmd[1:]], cwd=cwd, env=amb, stdout=f, stderr=subprocess.STDOUT)
+        try:
+            proc = subprocess.run([exe, *cmd[1:]], cwd=cwd, env=amb, stdout=f, stderr=subprocess.STDOUT,
+                                  timeout=limite_s)
+        except subprocess.TimeoutExpired:
+            f.write(f"\n[qa] passou de {limite_s:.0f}s: processo encerrado\n")
+            return TEMPO_LIMITE
     return proc.returncode
 
 
@@ -62,7 +70,8 @@ def rodar_playwright(cfg: Config, modo: str, perfis: list[Perfil], saida: Path, 
     if headed:
         cmd.append("--headed")
     cmd += extra or []
-    return _executar(cmd, cfg.raiz, amb, log)
+    limite = float(cfg.login.get("limite_s", 300)) if modo == "login" else float(cfg.limite_execucao_s)
+    return _executar(cmd, cfg.raiz, amb, log, limite)
 
 
 # ---------- sessões ----------
@@ -114,7 +123,7 @@ def _login_comando(cfg: Config, rep: Perfil, forcar: bool, log: Path) -> int:
         amb.update({str(k): str(v) for k, v in (lg.get("renovar_env") or {}).items()})
     amb.setdefault("FORCE_COLOR", "0")
     cmd = shlex.split(lg["comando"], posix=True)
-    return _executar(cmd, cfg.raiz, amb, log)
+    return _executar(cmd, cfg.raiz, amb, log, float(lg.get("limite_s", 300)))
 
 
 def login(cfg: Config, perfis: list[Perfil], forcar: bool = False, headed: bool = False) -> tuple[int, list[str]]:
@@ -146,6 +155,8 @@ def login(cfg: Config, perfis: list[Perfil], forcar: bool = False, headed: bool 
             txt, ok = "login feito", True
         elif arq.exists() and codigos[p.sessao] == 0 and not forcar:
             txt, ok = "sessão conferida pelo login do projeto", True  # o projeto decidiu que ainda vale
+        elif codigos[p.sessao] == TEMPO_LIMITE:
+            txt, ok = "login passou do tempo limite", False
         else:
             txt, ok = "login falhou", False
         linhas.append(f"  {'OK' if ok else 'x '} {p.sessao:<14} {txt}")

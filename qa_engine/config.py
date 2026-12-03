@@ -43,6 +43,7 @@ class Config:
     playwright_config: str = "qa.playwright.config.ts"
     pasta_sessoes: str = ".auth"
     tentativas: int = 0
+    limite_execucao_s: float = 1800  # por perfil
     login: dict = field(default_factory=dict)  # {comando, env, renovar_env} para login próprio do projeto
 
     # caminhos
@@ -148,6 +149,7 @@ def carregar(raiz: Path | None = None) -> Config:
         playwright_config=bruto.get("playwright_config", "qa.playwright.config.ts"),
         pasta_sessoes=bruto.get("pasta_sessoes", ".auth"),
         tentativas=int(bruto.get("tentativas", 0)),
+        limite_execucao_s=float(bruto.get("limite_execucao_s", 1800)),
         login=bruto.get("login") or {},
     )
 
