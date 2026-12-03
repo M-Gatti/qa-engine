@@ -1,0 +1,26 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "qa-engine"
+version = "0.1.0"
+description = "Motor de QA: um comando por etapa (login, executar, evidencias, plano, aplicar) com Playwright e Azure DevOps"
+requires-python = ">=3.11"
+dependencies = [
+  "PyYAML>=6",
+  "fpdf2>=2.7",
+  "imageio-ffmpeg>=0.4",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=8"]
+
+[project.scripts]
+qa = "qa_engine.cli:main"
+
+[tool.setuptools.packages.find]
+include = ["qa_engine*"]
+
+[tool.setuptools.package-data]
+qa_engine = ["modelos/**/*", "modelos/**/.*", "modelos/.*"]

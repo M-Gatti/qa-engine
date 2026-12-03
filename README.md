@@ -1,0 +1,92 @@
+# qa-engine
+
+Motor de QA com um comando por etapa. Ele roda os testes, gera a evidência e anexa no Azure DevOps sem IA no meio, e imprime só um resumo curto. A IA (Cursor, Claude, outra) entra para escrever casos e testes, não para executar passo a passo.
+
+```
+qa login            sessão por perfil (cookies + localStorage + sessionStorage), reaproveitada por 8h
+qa novo <pbi>       cria testes/<pbi>/ com o modelo
+qa rodar <pbi>      executar + evidências
+qa executar <pbi>   roda os testes da PBI em todos os perfis (um projeto do Playwright por perfil)
+qa evidencias <pbi> 1 vídeo por perfil + vídeos manuais do mobile + PDF de resumo
+qa plano <pbi> --task <id>     o que vai ser anexado na Task de QA, com hash
+qa aplicar <pbi> --hash <h>    anexa só se o hash bater e lê a Task de volta para conferir
+qa status <pbi>     estado da PBI sem rodar nada
+qa setup            confere o ambiente e copia os modelos para o projeto
+```
+
+Código de saída: `0` ok, `1` falha de teste ou de etapa, `2` trava ou configuração. Detalhe sempre em arquivo, em `saida/<pbi>/`.
+
+Spec: `specs/0015-qa-cli.md` (repositório pessoal de specs). Versão 0.1.
+
+## Instalação (Windows, PowerShell, na pasta do projeto de testes)
+
+```powershell
+python -m venv .venv
+.venv\Scripts\pip install qa_engine-0.1.0-py3-none-any.whl   # ou: pip install -e C:\caminho\qa-engine
+.venv\Scripts\qa setup
+```
+
+O `qa setup` instala o `@playwright/test` e o navegador no projeto e cria o que falta, sem sobrescrever nada que já existe:
+
+| Arquivo | De quem é |
+|---|---|
+| `.qa/` (motor TS, prompts) | do motor: atualizado a cada `qa setup` |
+| `qa.config.yaml`, `login/login.setup.ts`, `playwright.config.ts` | do projeto: criados uma vez |
+| `.vscode/tasks.json`, `botoes/*.bat` | botões |
+| `.cursor/rules/qa.mdc`, `.cursorignore` | regra do Cursor e o que ele não lê |
+
+Depois: copie `.env.exemplo` para `.env`, preencha, ajuste `qa.config.yaml` e o `login/login.setup.ts`, e rode `qa setup --checar`.
+
+## Botões
+
+No Cursor/VS Code: **Terminal > Run Task > QA: rodar** (pede a PBI). Fora dele: duplo clique em `botoes\qa-executar.bat`. Os dois chamam `.venv\Scripts\qa.exe`.
+
+## Testes de uma PBI
+
+```ts
+// testes/<pbi>/<pbi>.spec.ts
+import { test, expect } from '../../.qa/motor/fixtures';        // restaura a sessão e dá "perfil"
+import { verNaSecao, clicarVisivel } from '../../.qa/motor/interacao';
+
+test('CT-01 Agenda mostra a aula de hoje', async ({ page, perfil }) => {
+  await page.goto('/agenda');
+  await verNaSecao(page.getByRole('region', { name: 'Hoje' }), 'Aula');
+});
+```
+
+Vídeos manuais (App Live) vão em `evidencias-manuais/<pbi>/` e entram no PDF e no plano.
+
+## Travas
+
+| Trava | Onde |
+|---|---|
+| Só GET, POST e PATCH; só o host, a organização e o projeto do config; só o work item do plano | `ado.AdoCliente` |
+| Token só por variável de ambiente; fora de `repr` e log | `ado.AdoCliente` |
+| Só anexa em work item do tipo configurado (`Task`); bloqueia arquivo acima do limite e plano vazio | `plano.montar` |
+| `aplicar` refaz o plano do disco e da Task: hash diferente, arquivo trocado ou plano já aplicado param tudo | `plano.aplicar` |
+| Leitura de volta: anexo que não aparece na Task vira DIVERGÊNCIA e código 1 | `plano.aplicar` |
+| Execução com falha: evidência com `_REPROVADO` no nome e no PDF; o plano avisa | `evidencias.gerar` |
+
+## Demo (sem dado real)
+
+`demo/site` é um portal fictício com login por perfil e sessão só no sessionStorage; `demo/fake_ado.py` é um Azure DevOps falso.
+
+```bash
+python -m http.server 8765 --directory demo/site &   # site
+python demo/fake_ado.py &                            # ADO falso na 8766
+cp -r demo/projeto /tmp/demo && cp demo/projeto/env.demo /tmp/demo/.env && cd /tmp/demo
+qa setup && qa login && qa rodar DEMO-1 && qa plano DEMO-1 --task 101
+```
+
+## Testes
+
+```bash
+pip install -e ".[dev]"
+python -m pytest -q          # 10 testes sem navegador + 1 ponta a ponta na demo
+```
+
+Sem o Chromium do Playwright, use o Chrome instalado: `QA_CANAL=chrome`.
+
+## A confirmar antes do primeiro uso real
+- Rotas de anexo e de atualização de work item na API 7.1 e o limite de anexo da organização.
+- Validade real da sessão do sistema (ajuste `sessao_validade_horas`).
