@@ -117,24 +117,24 @@ def main() -> None:
 <html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>qa-engine: rotina diária</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500&family=Inter:wght@400;500&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Source+Serif+4:opsz,wght@8..60,600&family=IBM+Plex+Sans:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
 <style>
-:root{{color-scheme:light dark;--bg:light-dark(#fff,#07130d);--ink:light-dark(#0b0b10,#eef7f2);--mute:light-dark(#55606a,#9fb3a8);--line:light-dark(#e3e8e5,#1d3328);--mist:light-dark(#eafaf2,#0d2419);--ok:#00a862;--bad:#e5484d}}
-*{{box-sizing:border-box;min-width:0}}body{{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif}}
+:root{{color-scheme:light;--bg:#f4f0e8;--card:#fcfaf6;--ink:#141a2e;--mute:#535a69;--line:#e2dccf;--mist:#e6e8f2;--acc:#2f3f8f;--ok:#2d6145;--bad:#a8322d}}
+*{{box-sizing:border-box;min-width:0}}body{{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "IBM Plex Sans",system-ui,sans-serif}}
 a{{color:inherit}}.wrap{{max-width:1080px;margin:0 auto;padding:0 max(4vw,16px)}}
-.top{{background:var(--ok);color:#fff;padding:36px 0 30px}}.top h1{{font:500 clamp(30px,5vw,48px)/1.05 'Space Grotesk',sans-serif;margin:0 0 8px}}
+.top{{background:var(--acc);color:#fff;padding:36px 0 30px}}.top h1{{font:500 clamp(30px,5vw,48px)/1.05 'Source Serif 4',sans-serif;margin:0 0 8px}}
 .top p{{margin:0;opacity:.92;max-width:62ch}}.top .meta{{font-size:13px;margin-top:14px;opacity:.85}}
 .kpis{{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:0 16px}}
 .kpi{{padding:20px 16px 20px 0;border-bottom:1px solid var(--line)}}
-.kpi b{{display:block;font:500 34px/1 'Space Grotesk',sans-serif}}.kpi span{{color:var(--mute);font-size:14px}}
-h2{{font:500 22px/1.2 'Space Grotesk',sans-serif;margin:34px 0 12px}}
+.kpi b{{display:block;font:500 34px/1 'Source Serif 4',sans-serif}}.kpi span{{color:var(--mute);font-size:14px}}
+h2{{font:500 22px/1.2 'Source Serif 4',sans-serif;margin:34px 0 12px}}
 .fig{{background:var(--mist);border-radius:14px;padding:16px}}.fig svg{{width:100%;height:auto;display:block}}
-svg .ok{{fill:var(--ok)}}svg .bad{{fill:var(--bad)}}svg .eixo{{stroke:var(--line)}}svg text{{fill:var(--mute);font:11px Inter}}
+svg .ok{{fill:var(--ok)}}svg .bad{{fill:var(--bad)}}svg .eixo{{stroke:var(--line)}}svg text{{fill:var(--mute);font:11px "IBM Plex Sans"}}
 .leg{{display:flex;gap:16px;font-size:13px;color:var(--mute);margin-top:8px}}.leg i{{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:6px;vertical-align:-1px}}
 .cards{{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:14px}}
-.card{{border:1px solid var(--line);border-radius:14px;padding:16px;border-top:4px solid var(--line)}}.card.ok{{border-top-color:var(--ok)}}.card.bad{{border-top-color:var(--bad)}}
-.card h3{{margin:6px 0 0;font:500 18px 'Space Grotesk',sans-serif}}.pill{{font-size:12px;color:var(--mute)}}
-.placar{{font:500 44px/1 'Space Grotesk',sans-serif;margin:12px 0 2px}}.placar span{{font-size:22px;color:var(--mute)}}.sub{{color:var(--mute);font-size:14px;margin:0 0 10px}}
+.card{{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;border-top:4px solid var(--line)}}.card.ok{{border-top-color:var(--ok)}}.card.bad{{border-top-color:var(--bad)}}
+.card h3{{margin:6px 0 0;font:500 18px 'Source Serif 4',sans-serif}}.pill{{font-size:12px;color:var(--mute)}}
+.placar{{font:500 44px/1 'Source Serif 4',sans-serif;margin:12px 0 2px}}.placar span{{font-size:22px;color:var(--mute)}}.sub{{color:var(--mute);font-size:14px;margin:0 0 10px}}
 .card nav{{display:flex;flex-wrap:wrap;gap:6px}}.card nav a{{font-size:13px;text-decoration:none;border:1px solid var(--line);border-radius:999px;padding:4px 10px}}.card nav a:hover{{border-color:var(--ok)}}
 .duas{{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:24px}}
 ul.l{{list-style:none;margin:0;padding:0}}ul.l li{{display:flex;justify-content:space-between;gap:12px;padding:9px 0;border-bottom:1px solid var(--line);font-size:14px}}
