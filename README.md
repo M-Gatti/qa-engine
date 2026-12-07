@@ -4,6 +4,8 @@
 
 > Projeto de portfólio de [Marcus Gatti](https://github.com/M-Gatti), QA. Nasceu de um problema real: em times que usam IA para testar, o agente gasta orçamento fazendo passo a passo o que um script faria (rodar, gerar evidência, anexar). Aqui o script executa e a IA só escreve casos e testes. Demonstrado num site fictício, sem dado de nenhum cliente.
 
+**In English:** a QA engine with one command per step. Scripts run the tests, record video and PDF evidence and attach it to Azure DevOps; AI only writes test cases and tests, and a person approves. It runs every day on GitHub Actions against public demo sites, with a [public dashboard](https://m-gatti.github.io/qa-engine/). Part of [Marcus Gatti's QA portfolio](https://m-gatti.github.io/qa-portfolio/).
+
 Motor de QA com um comando por etapa. Ele roda os testes, gera a evidência e anexa no Azure DevOps sem IA no meio, e imprime só um resumo curto. A IA (Cursor, Claude, outra) entra para escrever casos e testes, não para executar passo a passo.
 
 ```
@@ -30,7 +32,7 @@ Specs: `0015`, `0016` e `0017` (repositório pessoal de specs). Versão 0.4.
 
 ```powershell
 python -m venv .venv
-.venv\Scripts\pip install qa_engine-0.1.0-py3-none-any.whl   # ou: pip install -e C:\caminho\qa-engine
+.venv\Scripts\pip install git+https://github.com/M-Gatti/qa-engine@main   # ou, com o código no PC: pip install -e C:\caminho\qa-engine
 .venv\Scripts\qa setup
 ```
 
