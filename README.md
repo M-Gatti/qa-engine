@@ -4,7 +4,7 @@
 
 > Projeto de portfólio de [Marcus Gatti](https://github.com/M-Gatti), QA. Nasceu de um problema real: em times que usam IA para testar, o agente gasta orçamento fazendo passo a passo o que um script faria (rodar, gerar evidência, anexar). Aqui o script executa e a IA só escreve casos e testes. Demonstrado num site fictício, sem dado de nenhum cliente.
 
-**In English:** a QA engine with one command per step. Scripts run the tests, record video and PDF evidence and attach it to Azure DevOps; AI only writes test cases and tests, and a person approves. It runs every day on GitHub Actions against public demo sites, with a [public dashboard](https://m-gatti.github.io/qa-engine/). Part of [Marcus Gatti's QA portfolio](https://m-gatti.github.io/qa-portfolio/).
+**In English:** a QA engine with one command per step. Scripts run the tests, record video and PDF evidence and attach it to Azure DevOps; AI only writes test cases and tests, and a person approves. It runs every day on GitHub Actions against practice sites (TodoMVC and a local copy of OWASP Juice Shop), with a [public dashboard](https://m-gatti.github.io/qa-engine/). Part of [Marcus Gatti's QA portfolio](https://m-gatti.github.io/qa-portfolio/).
 
 Motor de QA com um comando por etapa. Ele roda os testes, gera a evidência e anexa no Azure DevOps sem IA no meio, e imprime só um resumo curto. A IA (Cursor, Claude, outra) entra para escrever casos e testes, não para executar passo a passo.
 
@@ -118,9 +118,22 @@ Cada falha sai com o tipo provável, tirado da mensagem de erro: `elemento não 
 
 `qa limpar <pbi> --task <id>` só lê a Task e lista o que pode sair do PC: arquivo cujo nome e tamanho batem com um anexo, e pasta de execução cujas evidências (carimbo no nome) já estão na Task. A última execução fica. `qa limpar <pbi> --hash <h>` apaga só se nada mudou. Nunca toca `.auth`, `.env`, testes, casos, config nem o Azure DevOps.
 
-## Rotina diária
+## Rotina diária e painel
 
-O workflow `rotina-diaria` roda todo dia às 06:17 (Brasília) a demo e uma suíte contra o [TodoMVC público do Playwright](https://demo.playwright.dev/todomvc), com o próprio `qa`, e publica no GitHub Pages o resumo, os relatórios do Playwright, as evidências e o histórico acumulado. Resultado: https://m-gatti.github.io/qa-engine/
+O workflow `rotina-diaria` roda todo dia às 06:17 (Brasília), com o próprio `qa`, duas suítes em sites feitos para prática de testes:
+
+| Suíte | Alvo | O que cobre |
+|---|---|---|
+| TODO-1 | [TodoMVC público do Playwright](https://demo.playwright.dev/todomvc) | criar e contar tarefas, concluir e filtrar, tarefa vazia |
+| LOJA-1 | [OWASP Juice Shop](https://github.com/juice-shop/juice-shop) (licença MIT), numa cópia subida em Docker dentro da própria Action | cadastro e login, senha errada, busca, carrinho, checkout até a confirmação e API de produtos |
+
+O Juice Shop roda numa cópia local para não pesar em site de ninguém e não depender do site público. Se a cópia não subir, a suíte aparece como **indisponível** (cinza) e não conta como falha. A massa é criada pelo próprio teste (uma conta nova por caso); o cartão usado no checkout é o número de teste 4111 1111 1111 1111, aceito só pela loja de treino.
+
+O histórico fica na branch `dados` (90 dias linha a linha, o resto resumido por semana) e o painel é publicado no GitHub Pages: https://m-gatti.github.io/qa-engine/ (estado de hoje, falha nova, instáveis, aprovação e tendência de 30 dias, evidências por suíte, falhas por tipo). O mesmo painel gera `resumo.json`, que o portfólio lê.
+
+O passo a passo está em `.github/scripts/rotina.sh`; o workflow `rotina-pr` roda o mesmo script em todo PR que mexe no motor, nas suítes ou nos workflows, sem publicar, e guarda o painel montado como artefato.
+
+As fontes do painel (Source Serif 4, IBM Plex Sans, JetBrains Mono) ficam em `.github/scripts/fontes/`, todas sob a SIL Open Font License.
 
 ## Travas
 

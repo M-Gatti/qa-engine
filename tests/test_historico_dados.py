@@ -75,6 +75,7 @@ def test_painel_abre_links_em_nova_aba(tmp_path, monkeypatch):
     import sys as _sys
     spec_m = importlib.util.spec_from_file_location("montar_pages", RAIZ / ".github/scripts/montar_pages.py")
     mp = importlib.util.module_from_spec(spec_m)
+    _sys.modules["montar_pages"] = mp
     spec_m.loader.exec_module(mp)
     proj = tmp_path / "toolshop"
     pbi = proj / "saida" / "TS-1"
@@ -85,6 +86,6 @@ def test_painel_abre_links_em_nova_aba(tmp_path, monkeypatch):
     monkeypatch.setattr(_sys, "argv", ["montar_pages.py", str(tmp_path / "pub"), str(proj)])
     mp.main()
     html = (tmp_path / "pub" / "index.html").read_text(encoding="utf-8")
-    links = re.findall(r"<a\b[^>]*>", html)
+    links = [a for a in re.findall(r"<a\b[^>]*>", html) if 'href="#' not in a]  # âncoras internas ficam na mesma aba
     assert len(links) >= 3
     assert all("target=" in a and "noopener" in a for a in links), [a for a in links if "noopener" not in a]

@@ -1,6 +1,7 @@
 name: rotina-diaria
 
-# E2E todo dia nos projetos de demonstração, com o próprio qa. Nada de cliente roda aqui.
+# E2E todo dia em sites de prática (TodoMVC público e uma cópia local do OWASP Juice Shop), com o próprio qa.
+# Nada de cliente roda aqui. O passo a passo está em .github/scripts/rotina.sh (o mesmo da checagem de PR).
 on:
   schedule:
     - cron: "17 9 * * *"   # 06:17 em Brasília
@@ -19,6 +20,8 @@ jobs:
   rodar:
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    env:
+      TZ: America/Sao_Paulo   # pastas de execução e horários do painel em horário de Brasília
     outputs:
       falhou: ${{ steps.resultado.outputs.falhou }}
     steps:
@@ -31,20 +34,7 @@ jobs:
           node-version: "22"
       - name: Instala o qa-engine
         run: pip install -e .
-      - name: Prepara os projetos
-        run: |
-          mkdir -p /tmp/rotina
-          cp -r demo/projeto /tmp/rotina/demo-agenda && cp demo/projeto/env.demo /tmp/rotina/demo-agenda/.env
-          cp -r demo/todomvc /tmp/rotina/todomvc-publico
-          # migração: na primeira vez o histórico ainda está só no Pages; depois vem da branch dados (passo abaixo)
-          BASE="https://${GITHUB_REPOSITORY_OWNER,,}.github.io/${GITHUB_REPOSITORY#*/}/historico"
-          for par in demo-agenda:DEMO-1 todomvc-publico:TODO-1; do
-            proj=${par%%:*}; pbi=${par#*:}
-            mkdir -p /tmp/rotina/$proj/saida/$pbi
-            curl -fsSL "$BASE/$proj/$pbi.jsonl" -o /tmp/rotina/$proj/saida/$pbi/historico.jsonl || rm -f /tmp/rotina/$proj/saida/$pbi/historico.jsonl
-          done
-          (cd demo/site && python -m http.server 8765 --bind 127.0.0.1 >/dev/null 2>&1 &)
-      - name: Traz o histórico da branch dados
+      - name: Traz a branch dados (histórico)
         env:
           REPO_URL: https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}
         run: |
@@ -54,28 +44,15 @@ jobs:
             git init -q -b dados dados && git -C dados remote add origin "$REPO_URL"
             echo "branch dados ainda não existe: será criada no fim"
           fi
-          python .github/scripts/historico.py trazer dados /tmp/rotina/demo-agenda:DEMO-1 /tmp/rotina/todomvc-publico:TODO-1
-      - name: Roda as suítes
+      - name: Roda as suítes e monta o painel
         id: resultado
         run: |
-          falhou=0
-          for par in demo-agenda:DEMO-1 todomvc-publico:TODO-1; do
-            proj=${par%%:*}; pbi=${par#*:}
-            cd /tmp/rotina/$proj
-            qa setup >/dev/null || { echo "setup falhou em $proj"; falhou=1; }
-            qa rodar $pbi --mesmo-reprovado || falhou=1
-            qa resumo --dias 1 || true
-            { echo "### $proj"; echo; cat saida/resumo.md; echo; } >> "$GITHUB_STEP_SUMMARY"
-            cd - >/dev/null
-          done
-          echo "falhou=$falhou" >> "$GITHUB_OUTPUT"
-      - name: Monta o site
-        if: always()
-        run: python .github/scripts/montar_pages.py publicar /tmp/rotina/demo-agenda /tmp/rotina/todomvc-publico
+          bash .github/scripts/rotina.sh /tmp/rotina dados publicar
+          if [ -f /tmp/rotina/falhou ]; then echo "falhou=1" >> "$GITHUB_OUTPUT"; else echo "falhou=0" >> "$GITHUB_OUTPUT"; fi
       - name: Guarda o histórico na branch dados
         if: always()
         run: |
-          python .github/scripts/historico.py guardar dados /tmp/rotina/demo-agenda:DEMO-1 /tmp/rotina/todomvc-publico:TODO-1 --dias 90
+          python .github/scripts/historico.py guardar dados /tmp/rotina/todomvc-publico:TODO-1 /tmp/rotina/juice-shop:LOJA-1 --dias 90
           cd dados
           git config user.name "qa-engine rotina"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
