@@ -24,6 +24,8 @@ from pathlib import Path
 E = html.escape
 RAIZ = Path(__file__).resolve().parents[2]
 FONTES = Path(__file__).resolve().parent / "fontes"
+MARCA = Path(__file__).resolve().parent / "marca.svg"  # o mesmo MG do portfólio
+PORTFOLIO = "https://m-gatti.github.io/qa-portfolio/"
 BRT = timezone(timedelta(hours=-3))
 JANELA = 30
 JANELA_INST = 10
@@ -393,15 +395,16 @@ def montar(suites: list[Suite], agora: datetime) -> tuple[str, dict]:
 <title>qa-engine · painel diário</title>
 <meta name="description" content="Rotina diária de testes E2E do qa-engine no GitHub Actions: estado de hoje, tendência de 30 dias, evidências por suíte, falhas por tipo e testes instáveis.">
 <meta name="theme-color" content="#f4f0e8">
+<link rel="icon" href="marca.svg" type="image/svg+xml">
 <link rel="preload" href="fontes/SourceSerif4-200-900-normal.woff2" as="font" type="font/woff2" crossorigin>
 <style>{CSS}</style></head>
 <body>
 <a class="pular" href="#hoje">Pular para o conteúdo</a>
 <div class="casca">
 <aside class="lado" aria-label="Navegação do painel">
-  <p class="marca"><i aria-hidden="true"></i>qa-engine</p>
+  <p class="marca"><a class="mg" href="{PORTFOLIO}" target="_blank" rel="noopener" aria-label="Portfólio de Marcus Gatti (abre em nova aba)"><img src="marca.svg" alt="" width="32" height="32"></a><span>qa-engine</span></p>
   <nav aria-label="Seções"><a href="#hoje" class="on">Hoje</a><a href="#tendencia">Tendência</a><a href="#suites">Suítes</a><a href="#falhas">Falhas</a><a href="#instaveis">Instáveis</a></nav>
-  <p class="rodape-lado">{('v' + E(v) + ' · ') if v else ''}GitHub Actions<br><a href="https://github.com/M-Gatti/qa-engine" target="_blank" rel="noopener">Código no GitHub{SETA}</a></p>
+  <p class="rodape-lado">{('v' + E(v) + ' · ') if v else ''}GitHub Actions<br><a href="https://github.com/M-Gatti/qa-engine" target="_blank" rel="noopener">Código no GitHub{SETA}</a><br><a href="{PORTFOLIO}" target="_blank" rel="noopener">Portfólio{SETA}</a></p>
 </aside>
 <main class="conteudo">
   <section class="hoje" id="hoje" aria-labelledby="t-hoje">
@@ -484,8 +487,11 @@ a:focus-visible,summary:focus-visible{outline:2px solid var(--azul);outline-offs
 .pular:focus{top:12px}
 .casca{display:grid;grid-template-columns:220px minmax(0,1fr);max-width:1240px;margin:0 auto;gap:0 40px;padding:0 24px}
 .lado{position:sticky;top:0;align-self:start;height:100vh;padding:32px 0;display:flex;flex-direction:column;gap:20px}
-.marca{font:600 16px var(--sans);display:flex;align-items:center;gap:9px;margin:0}
-.marca i{width:11px;height:11px;border-radius:3px;background:var(--azul);display:block}
+.marca{font:600 16px var(--sans);display:flex;align-items:center;gap:10px;margin:0}
+.mg{display:block;width:32px;height:32px;border-radius:9px;box-shadow:0 1px 2px rgba(15,26,61,.18),0 6px 14px -8px rgba(15,26,61,.5);transition:transform .25s cubic-bezier(.2,.7,.2,1)}
+.mg img{display:block;width:32px;height:32px;border-radius:9px}
+.mg:hover{transform:rotate(-5deg) scale(1.04)}
+@media (prefers-reduced-motion:reduce){.mg{transition:none}.mg:hover{transform:none}}
 .lado nav{display:flex;flex-direction:column;gap:2px}
 .lado nav a{color:var(--suave);text-decoration:none;font-size:15px;padding:8px 12px;border-radius:8px;min-height:36px;display:flex;align-items:center}
 .lado nav a:hover{color:var(--tinta);background:rgba(252,250,246,.7)}
@@ -609,7 +615,7 @@ footer p{margin:0;border-top:1px solid var(--linha);padding-top:14px}
   .destaque{grid-template-columns:repeat(2,minmax(0,1fr))}
 }
 @media (max-width:520px){
-  .marca{display:none}
+  .marca span{display:none}
   .graf{padding:14px 12px 12px 42px}
   .ylab{left:-36px;font-size:11px}
   .inst thead{display:none}
@@ -647,6 +653,8 @@ def main(argv: list[str] | None = None) -> None:
     pagina, resumo = montar(suites, agora)
     (destino / "index.html").write_text(pagina, encoding="utf-8")
     (destino / "resumo.json").write_text(json.dumps(resumo, ensure_ascii=False, indent=1), encoding="utf-8")
+    if MARCA.exists():
+        shutil.copy2(MARCA, destino / "marca.svg")
     if FONTES.exists():
         shutil.copytree(FONTES, destino / "fontes", dirs_exist_ok=True)
     print(f"publicar/: {len(suites)} suíte(s), {sum(len(s.historico) for s in suites)} linhas de histórico, estado {resumo['estado']}")
