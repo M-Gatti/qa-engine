@@ -84,11 +84,11 @@ def main() -> None:
                 shutil.copytree(pbi / "evidencias", alvo / pbi.name / "evidencias", dirs_exist_ok=True)
                 for f in sorted((pbi / "evidencias").iterdir()):
                     tipo = "PDF" if f.suffix == ".pdf" else "vídeo" if f.suffix in (".webm", ".mp4") else f.suffix[1:]
-                    links.append(f"<a href='{E(nome)}/{E(pbi.name)}/evidencias/{E(f.name)}'>{E(tipo)}: {E(f.stem.split('_')[2] if f.stem.count('_') >= 2 and tipo == 'vídeo' else f.stem)}</a>")
+                    links.append(f"<a target='_blank' rel='noopener' href='{E(nome)}/{E(pbi.name)}/evidencias/{E(f.name)}'>{E(tipo)}: {E(f.stem.split('_')[2] if f.stem.count('_') >= 2 and tipo == 'vídeo' else f.stem)}</a>")
             ultima = (pbi / "ultima.txt").read_text().strip() if (pbi / "ultima.txt").exists() else ""
             for rel in sorted((pbi / ultima).glob("*/html")) if ultima else []:
                 shutil.copytree(rel, alvo / pbi.name / "relatorio" / rel.parent.name, dirs_exist_ok=True)
-                links.append(f"<a href='{E(nome)}/{E(pbi.name)}/relatorio/{E(rel.parent.name)}/index.html'>relatório Playwright: {E(rel.parent.name)}</a>")
+                links.append(f"<a target='_blank' rel='noopener' href='{E(nome)}/{E(pbi.name)}/relatorio/{E(rel.parent.name)}/index.html'>relatório Playwright: {E(rel.parent.name)}</a>")
             ult = [i for i in hist if i.get("execucao") == ultima]
             ok = sum(i["status"] in ("passou", "instavel") for i in ult)
             estado = "ok" if ult and ok == len(ult) else "bad" if ult else "neutro"
@@ -142,7 +142,7 @@ ul.l{{list-style:none;margin:0;padding:0}}ul.l li{{display:flex;justify-content:
 </style></head><body>
 <section class="top"><div class="wrap"><h1>Rotina diária de E2E</h1>
 <p>O qa-engine roda sozinho todo dia, no GitHub Actions: testes Playwright por perfil, evidência em vídeo e PDF, análise das falhas. Projetos de demonstração, sem dado real.</p>
-<p class="meta">Última execução: {agora:%d/%m/%Y %H:%M} UTC · <a href="https://github.com/M-Gatti/qa-engine">código no GitHub</a></p></div></section>
+<p class="meta">Última execução: {agora:%d/%m/%Y %H:%M} UTC · <a target="_blank" rel="noopener" href="https://github.com/M-Gatti/qa-engine">código no GitHub</a></p></div></section>
 <main class="wrap">
 <div class="kpis"><div class="kpi"><b>{taxa}</b><span>aprovação em 30 dias</span></div><div class="kpi"><b>{total}</b><span>testes executados em 30 dias</span></div>
 <div class="kpi"><b>{execucoes}</b><span>execuções</span></div><div class="kpi"><b>{len(inst)}</b><span>testes instáveis</span></div></div>
