@@ -138,3 +138,19 @@ def test_marca_do_portfolio_e_caminho_de_volta(tmp_path):
     assert '<link rel="icon" href="marca.svg"' in html
     voltas = re.findall(r'<a [^>]*href="https://m-gatti.github.io/qa-portfolio/"[^>]*>', html)
     assert len(voltas) == 2 and all('target="_blank"' in a and "noopener" in a for a in voltas)
+
+
+def test_historico_curto_comeca_no_primeiro_dia(tmp_path):
+    """Com 5 dias de histórico, a página mostra só esses dias e diz desde quando; o resumo.json mantém os 30."""
+    proj = _projeto(tmp_path, "todomvc-publico", "TODO-1", _linhas(5), {"nome": "TodoMVC"})
+    html, resumo = _montar(tmp_path, proj)
+    assert len(resumo["dias"]) == 30
+    assert "Aprovação desde 03/12" in html and "Desde 03/12" in html
+    assert "Aprovação em 30 dias" not in html and "Últimos 30 dias" not in html
+    assert "sem execução</title>" not in html.split('id="t-tend"')[1].split("</section>")[0]
+
+
+def test_trinta_dias_mantem_rotulos(tmp_path):
+    proj = _projeto(tmp_path, "todomvc-publico", "TODO-1", _linhas(30), {"nome": "TodoMVC"})
+    html, _ = _montar(tmp_path, proj)
+    assert "Aprovação em 30 dias" in html and "Últimos 30 dias" in html
