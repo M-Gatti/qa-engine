@@ -154,3 +154,10 @@ def test_trinta_dias_mantem_rotulos(tmp_path):
     proj = _projeto(tmp_path, "todomvc-publico", "TODO-1", _linhas(30), {"nome": "TodoMVC"})
     html, _ = _montar(tmp_path, proj)
     assert "Aprovação em 30 dias" in html and "Últimos 30 dias" in html
+
+
+def test_previa_para_redes(tmp_path):
+    proj = _projeto(tmp_path, "todomvc-publico", "TODO-1", _linhas(5), {"nome": "TodoMVC"})
+    html, _ = _montar(tmp_path, proj)
+    assert 'property="og:image" content="https://m-gatti.github.io/qa-engine/og.png"' in html
+    assert (tmp_path / "pub" / "og.png").exists()
