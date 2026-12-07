@@ -47,6 +47,9 @@ def gravar_historico(cfg: Config, pbi: str, pasta_execucao: Path, resumo: Resumo
             "data": quando, "execucao": pasta_execucao.name, "pbi": pbi, "perfil": c.perfil, "teste": c.titulo,
             "status": c.status, "categoria": categorizar(c.erro_texto or c.erro) if c.status == "falhou" else "",
             "duracao_ms": c.duracao_ms,
+            # primeira linha do erro, curta: o painel mostra o "último erro" sem guardar o stack inteiro
+            "erro": (c.erro or (c.erro_texto or "").strip().splitlines()[0] if (c.erro or c.erro_texto) else "")[:200]
+            if c.status in ("falhou", "instavel") else "",
         }, ensure_ascii=False))
     arq = arquivo_historico(cfg, pbi)
     arq.parent.mkdir(parents=True, exist_ok=True)

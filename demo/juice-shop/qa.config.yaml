@@ -1,0 +1,10 @@
+# Suíte E2E contra o OWASP Juice Shop (licença MIT), numa cópia que a própria Action sobe em Docker.
+# Loja completa feita para treino: login, busca, carrinho, checkout e API. Sem dado real: o teste cria a própria conta.
+projeto: juice-shop
+base_url: http://127.0.0.1:3000
+pasta_testes: testes
+saida: saida
+tentativas: 1
+perfis: [cliente]
+evidencias:
+  video: webm

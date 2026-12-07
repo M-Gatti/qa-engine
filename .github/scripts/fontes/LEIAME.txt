@@ -1,0 +1,5 @@
+Fontes do painel, copiadas da identidade do portfólio (marcus-qa). Todas sob a SIL Open Font License 1.1:
+- Source Serif 4 (Adobe), variável, pesos 200 a 900
+- IBM Plex Sans (IBM), 400, 500 e 600
+- JetBrains Mono (JetBrains), 400
+Licença: https://openfontlicense.org
