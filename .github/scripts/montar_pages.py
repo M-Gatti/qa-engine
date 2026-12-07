@@ -329,7 +329,13 @@ def montar(suites: list[Suite], agora: datetime) -> tuple[str, dict]:
     ultima_data = max((s.data_ultima for s in suites if s.data_ultima), default="")
     fim = date.fromisoformat(ultima_data[:10]) if ultima_data else agora.astimezone(BRT).date()
     dias = dias_janela(todos, fim)
-    evs = marcos(dias, todos, nomes)
+    # a página começa no primeiro dia com execução (mínimo de 2 pontos), para o histórico curto
+    # não ficar espremido no canto; o resumo.json continua com a janela inteira
+    i0 = next((k for k, (_, _, t) in enumerate(dias) if t), 0)
+    dias_pag = dias[max(0, min(i0, len(dias) - 2)):]
+    parcial = len(dias_pag) < len(dias)
+    periodo = f"desde {rotulo_dia(dias_pag[0][0])}" if parcial else "em 30 dias"
+    evs = marcos(dias_pag, todos, nomes)
     inst = instaveis(todos, fim)
     novas = falhas_novas(suites)
     ativas = [s for s in suites if s.estado != "indisponivel"]
@@ -364,7 +370,7 @@ def montar(suites: list[Suite], agora: datetime) -> tuple[str, dict]:
         tipos.append(f'<li><div class="tl"><span>{E(NOMES_CATEGORIA.get(c, c))}</span><span class="mono">{qtd}</span></div>'
                      f'<div class="trilho" aria-hidden="true"><span style="width:{100 * qtd / maior:.0f}%"></span></div>'
                      f'<p class="ex">Último: {E(ex)}</p></li>')
-    lista_tipos = "".join(tipos) or '<li class="vazio">Nenhuma falha nos últimos 30 dias.</li>'
+    lista_tipos = "".join(tipos) or f'<li class="vazio">Nenhuma falha {"desde " + rotulo_dia(dias_pag[0][0]) if parcial else "nos últimos 30 dias"}.</li>'
 
     linhas_inst = []
     for x in inst[:8]:
@@ -415,13 +421,13 @@ def montar(suites: list[Suite], agora: datetime) -> tuple[str, dict]:
       <div class="kpi"><dt>Testes hoje</dt><dd>{hoje_p}<small>de {hoje_t}</small></dd></div>
       <div class="kpi{' alerta' if novas else ''}"><dt>Falha nova hoje</dt><dd>{len(novas)}</dd></div>
       <div class="kpi"><dt>Instáveis</dt><dd>{len(inst)}<small>em 10 dias</small></dd></div>
-      <div class="kpi"><dt>Aprovação em 30 dias</dt><dd>{pct(p30, t30)}</dd></div>
+      <div class="kpi"><dt>Aprovação {periodo}</dt><dd>{pct(p30, t30)}</dd></div>
     </dl>{novas_txt}
   </section>
 
   <section class="bloco" id="tendencia" aria-labelledby="t-tend">
-    <div class="cab"><h2 id="t-tend">Últimos 30 dias</h2><p>{rotulo_dia(dias[0][0])} a {rotulo_dia(dias[-1][0])} · {t30} testes</p></div>
-    <div class="tend"><div class="cartao graf">{grafico(dias, evs, fim)}</div>{historia}</div>
+    <div class="cab"><h2 id="t-tend">{("Desde " + rotulo_dia(dias_pag[0][0])) if parcial else "Últimos 30 dias"}</h2><p>{rotulo_dia(dias_pag[0][0])} a {rotulo_dia(dias_pag[-1][0])} · {t30} testes</p></div>
+    <div class="tend"><div class="cartao graf">{grafico(dias_pag, evs, fim)}</div>{historia}</div>
   </section>
 
   <section class="bloco" id="suites" aria-labelledby="t-suites">
@@ -430,7 +436,7 @@ def montar(suites: list[Suite], agora: datetime) -> tuple[str, dict]:
   </section>
 
   <section class="bloco" id="falhas" aria-labelledby="t-falhas">
-    <div class="cab"><h2 id="t-falhas">Falhas por tipo</h2><p>30 dias · classificadas pela mensagem de erro</p></div>
+    <div class="cab"><h2 id="t-falhas">Falhas por tipo</h2><p>{("desde " + rotulo_dia(dias_pag[0][0])) if parcial else "30 dias"} · classificadas pela mensagem de erro</p></div>
     <ul class="cartao tipos">{lista_tipos}</ul>
   </section>
 
