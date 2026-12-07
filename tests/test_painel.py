@@ -129,3 +129,12 @@ def test_links_externos_em_nova_aba_e_fontes_locais(tmp_path):
     assert all('target="_blank"' in a and "noopener" in a for a in externos), externos
     assert "fonts.googleapis" not in html
     assert (tmp_path / "pub" / "fontes" / "SourceSerif4-200-900-normal.woff2").exists()
+
+
+def test_marca_do_portfolio_e_caminho_de_volta(tmp_path):
+    proj = _projeto(tmp_path, "todomvc-publico", "TODO-1", _linhas(2))
+    html, _ = _montar(tmp_path, proj)
+    assert (tmp_path / "pub" / "marca.svg").exists()
+    assert '<link rel="icon" href="marca.svg"' in html
+    voltas = re.findall(r'<a [^>]*href="https://m-gatti.github.io/qa-portfolio/"[^>]*>', html)
+    assert len(voltas) == 2 and all('target="_blank"' in a and "noopener" in a for a in voltas)
