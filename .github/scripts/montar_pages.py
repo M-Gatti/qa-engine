@@ -25,6 +25,8 @@ E = html.escape
 RAIZ = Path(__file__).resolve().parents[2]
 FONTES = Path(__file__).resolve().parent / "fontes"
 MARCA = Path(__file__).resolve().parent / "marca.svg"  # o mesmo MG do portfólio
+OG = Path(__file__).resolve().parent / "og.png"  # prévia 1200×630 para LinkedIn e outros
+PAINEL = "https://m-gatti.github.io/qa-engine/"
 PORTFOLIO = "https://m-gatti.github.io/qa-portfolio/"
 BRT = timezone(timedelta(hours=-3))
 JANELA = 30
@@ -401,6 +403,15 @@ def montar(suites: list[Suite], agora: datetime) -> tuple[str, dict]:
 <title>qa-engine · painel diário</title>
 <meta name="description" content="Rotina diária de testes E2E do qa-engine no GitHub Actions: estado de hoje, tendência de 30 dias, evidências por suíte, falhas por tipo e testes instáveis.">
 <meta name="theme-color" content="#f4f0e8">
+<meta property="og:type" content="website">
+<meta property="og:title" content="qa-engine · painel diário">
+<meta property="og:description" content="Testes E2E com Playwright rodando todo dia no GitHub Actions: aprovação, tendência, evidências por suíte, falhas por tipo e instáveis.">
+<meta property="og:url" content="{PAINEL}">
+<meta property="og:image" content="{PAINEL}og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Painel diário do qa-engine com aprovação, testes de hoje e tendência">
+<meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="marca.svg" type="image/svg+xml">
 <link rel="preload" href="fontes/SourceSerif4-200-900-normal.woff2" as="font" type="font/woff2" crossorigin>
 <style>{CSS}</style></head>
@@ -661,6 +672,8 @@ def main(argv: list[str] | None = None) -> None:
     (destino / "resumo.json").write_text(json.dumps(resumo, ensure_ascii=False, indent=1), encoding="utf-8")
     if MARCA.exists():
         shutil.copy2(MARCA, destino / "marca.svg")
+    if OG.exists():
+        shutil.copy2(OG, destino / "og.png")
     if FONTES.exists():
         shutil.copytree(FONTES, destino / "fontes", dirs_exist_ok=True)
     print(f"publicar/: {len(suites)} suíte(s), {sum(len(s.historico) for s in suites)} linhas de histórico, estado {resumo['estado']}")
