@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write   # commit do histórico na branch dados
   pages: write
   id-token: write
 
@@ -36,7 +36,7 @@ jobs:
           mkdir -p /tmp/rotina
           cp -r demo/projeto /tmp/rotina/demo-agenda && cp demo/projeto/env.demo /tmp/rotina/demo-agenda/.env
           cp -r demo/todomvc /tmp/rotina/todomvc-publico
-          # histórico acumulado: vem do próprio Pages (404 na primeira vez)
+          # migração: na primeira vez o histórico ainda está só no Pages; depois vem da branch dados (passo abaixo)
           BASE="https://${GITHUB_REPOSITORY_OWNER,,}.github.io/${GITHUB_REPOSITORY#*/}/historico"
           for par in demo-agenda:DEMO-1 todomvc-publico:TODO-1; do
             proj=${par%%:*}; pbi=${par#*:}
@@ -44,6 +44,17 @@ jobs:
             curl -fsSL "$BASE/$proj/$pbi.jsonl" -o /tmp/rotina/$proj/saida/$pbi/historico.jsonl || rm -f /tmp/rotina/$proj/saida/$pbi/historico.jsonl
           done
           (cd demo/site && python -m http.server 8765 --bind 127.0.0.1 >/dev/null 2>&1 &)
+      - name: Traz o histórico da branch dados
+        env:
+          REPO_URL: https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}
+        run: |
+          if git ls-remote --exit-code --heads "$REPO_URL" dados >/dev/null; then
+            git clone -q --depth 1 --branch dados "$REPO_URL" dados
+          else
+            git init -q -b dados dados && git -C dados remote add origin "$REPO_URL"
+            echo "branch dados ainda não existe: será criada no fim"
+          fi
+          python .github/scripts/historico.py trazer dados /tmp/rotina/demo-agenda:DEMO-1 /tmp/rotina/todomvc-publico:TODO-1
       - name: Roda as suítes
         id: resultado
         run: |
@@ -61,6 +72,18 @@ jobs:
       - name: Monta o site
         if: always()
         run: python .github/scripts/montar_pages.py publicar /tmp/rotina/demo-agenda /tmp/rotina/todomvc-publico
+      - name: Guarda o histórico na branch dados
+        if: always()
+        run: |
+          python .github/scripts/historico.py guardar dados /tmp/rotina/demo-agenda:DEMO-1 /tmp/rotina/todomvc-publico:TODO-1 --dias 90
+          cd dados
+          git config user.name "qa-engine rotina"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add historico
+          if git diff --cached --quiet; then echo "histórico sem mudança"; exit 0; fi
+          git commit -q -m "Histórico da rotina de $(date -u +%Y-%m-%d)"
+          # se outra execução gravou antes, junta e tenta uma vez; falha de novo deixa o job vermelho
+          git push -q origin dados || { git pull -q --rebase origin dados && git push -q origin dados; }
       - uses: actions/upload-pages-artifact@v3
         if: always()
         with:
