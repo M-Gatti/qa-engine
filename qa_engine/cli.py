@@ -220,6 +220,38 @@ def cmd_status(a) -> int:
     return 0
 
 
+def cmd_perfis(a) -> int:
+    """Perfis, contas e sessões. Mostra só nomes de variáveis e se estão definidas; nunca o valor."""
+    cfg = carregar()
+    amb = cfg.ambiente()
+    print(f"qa perfis ({cfg.projeto}): {len(cfg.perfis)} perfil(is)")
+    faltando = 0
+    for p in cfg.perfis:
+        partes = []
+        if p.usuario_env or p.senha_env:
+            conta = p.usuario_env or "-"
+            def_u = bool(p.usuario_env and amb.get(p.usuario_env))
+            def_s = bool(p.senha_env and amb.get(p.senha_env))
+            ok = (def_u or not p.usuario_env) and (def_s or not p.senha_env)
+            faltando += not ok
+            partes.append(f"conta {conta} ({'definida' if ok else 'FALTA no .env'})")
+        else:
+            partes.append("sem conta própria")
+        if p.sessao != p.nome:
+            partes.append(f"sessão de {p.sessao}")
+        idade = ex.idade_sessao_h(cfg, p.sessao)
+        if idade is None:
+            partes.append("sem sessão")
+        else:
+            partes.append(f"sessão {'ok' if ex.sessao_valida(cfg, p.sessao) else 'vencida'} ({idade:.1f}h)")
+        if p.nota:
+            partes.append(f"nota: {p.nota}")
+        print(f"  {p.nome:<20} " + " · ".join(partes))
+    if faltando:
+        print(f"  {faltando} perfil(is) com variável faltando no .env")
+    return 1 if faltando else 0
+
+
 def cmd_revisao(a) -> int:
     cfg = carregar()
     pasta = ex.pasta_testes_pbi(cfg, a.pbi)
@@ -368,6 +400,9 @@ def montar_parser() -> argparse.ArgumentParser:
     s = sub.add_parser("revisao", help="rascunho da IA × casos aprovados (casos-ia.md e casos.md)")
     s.add_argument("pbi")
     s.set_defaults(f=cmd_revisao)
+
+    s = sub.add_parser("perfis", help="perfis, contas (só nomes) e sessões")
+    s.set_defaults(f=cmd_perfis)
 
     s = sub.add_parser("status", help="estado da PBI sem rodar nada")
     s.add_argument("pbi")

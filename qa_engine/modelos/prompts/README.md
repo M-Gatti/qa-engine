@@ -1,5 +1,8 @@
 # Prompts-padrão (qa-engine)
 
+O fluxo completo (quem faz cada etapa e o custo) está no docs/fluxo-pbi.md do qa-engine.
+As regras que valem em todo chat estão em .cursor/rules/qa-motor.mdc (cópia em .qa/REGRAS.md).
+
 Uso: chat novo por etapa, digitando só `@.qa/prompts/<arquivo> PBI <número>`.
 Ligue no chat apenas o MCP que a etapa pede; desligue ao terminar.
 
@@ -11,4 +14,5 @@ Ligue no chat apenas o MCP que a etapa pede; desligue ao terminar.
 | 3b. Corrigir falha | 4-corrigir-falha.md | Fast (Medium) | nenhum | dentro da etapa 3 |
 | 4. Plano e anexo | 5-aprovar-plano.md (ou os botões, 0%) | Fast (Low) | nenhum | 0,3% |
 
+Antes da etapa 1: `qa perfis` (contas e sessões) e `qa novo <pbi>`, sem IA.
 Sem IA: `QA: rodar`, `QA: evidências`, `QA: plano`, `QA: aplicar` em Terminal > Run Task, ou os .bat em botoes/.

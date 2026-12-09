@@ -1,0 +1,32 @@
+---
+description: Regras do motor de QA (qa-engine). Atualizada pelo qa setup; não edite aqui.
+alwaysApply: true
+---
+# Onde e como
+- Os testes moram na pasta do harness (pasta_testes do qa.config.yaml). Mesmo com o chat aberto no repo do app (por causa dos MCPs), não crie nem altere teste, config ou .env no repo do app.
+- Rode contra o ambiente publicado do qa.config.yaml (base_url). Nunca suba o app local, não use mock de login e não instale dependências do app para testar.
+- Execução é sempre pelo qa. Nunca npx playwright, npx <pacote>@<versão> nem comando montado à mão.
+  qa setup | qa perfis | qa login | qa novo <pbi> | qa executar <pbi> | qa rodar <pbi> | qa evidencias <pbi> | qa plano <pbi> --task <id> | qa aplicar <pbi> --hash <h> | qa status <pbi>
+- No Windows, qa é .venv\Scripts\qa.exe da pasta do harness. Rode uma vez e leia o resumo (código 0 = ok).
+- .qa/ é do motor: não edite. Ajuste do projeto fica no qa.config.yaml, no login e na pasta de testes.
+
+# Contas e segredos
+- Credenciais só no .env do harness, pelos nomes do qa.config.yaml. Não crie outro .env nem copie valores.
+- Nunca mostre, peça ou escreva valor de variável, senha, token ou e-mail de conta no chat ou no terminal. Para ver contas e sessões: qa perfis.
+- Perfil novo entra no qa.config.yaml com nota (papel, permissão), não no teste.
+
+# Testes
+- Um teste por caso, nome = ID do caso + título; o caso cita o CA/RGN.
+- Sem asserção condicional (if no teste para decidir o esperado). Comportamento que muda por perfil vira caso separado, com o perfil definido no perfis.yaml (so/exceto).
+- Não altere teste para passar. Falha que parece bug do sistema: descreva (esperado, obtido, perfil) e pare.
+
+# Quando parar e me chamar
+- Login pediu MFA, entrou com conta que não é de teste ou caiu em tela inesperada.
+- Faltou dependência, navegador, variável ou permissão: reporte, não contorne.
+- Duas tentativas de correção sem sucesso.
+- Qualquer gravação no Azure DevOps: só depois do meu "aprovado <hash>".
+
+# Respostas
+- Curtas. Resultado de execução sempre na tabela: Teste | PBI/CA | Perfil | Resultado | Evidência | Observação.
+- Leia só o resumo impresso pelo qa e a linha do erro; não abra logs, vídeos, traces nem relatorio.json inteiros.
+- Sem commit, push ou mudança de card, salvo pedido explícito.
