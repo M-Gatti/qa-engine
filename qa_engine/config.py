@@ -21,6 +21,7 @@ class Perfil:
     senha_env: str | None = None
     sessao: str = ""                     # arquivo de sessão (perfis que dividem a mesma conta)
     env: dict = field(default_factory=dict)  # variáveis extras só deste perfil
+    nota: str = ""                       # o que a conta tem de especial (papel, permissão); sem dado sensível
 
     def __post_init__(self):
         self.sessao = self.sessao or self.nome
@@ -127,7 +128,8 @@ def carregar(raiz: Path | None = None) -> Config:
         else:
             perfis.append(Perfil(nome=item["nome"], usuario_env=item.get("usuario_env"), senha_env=item.get("senha_env"),
                                  sessao=str(item.get("sessao") or ""),
-                                 env={str(k): str(v) for k, v in (item.get("env") or {}).items()}))
+                                 env={str(k): str(v) for k, v in (item.get("env") or {}).items()},
+                                 nota=str(item.get("nota") or "")))
     nomes = [p.nome for p in perfis]
     if len(set(nomes)) != len(nomes):
         raise ErroConfig("perfis com nome repetido")

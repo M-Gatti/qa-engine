@@ -1,6 +1,6 @@
 # qa-engine: configuração do projeto. Valores secretos NUNCA aqui: só nomes de variáveis do .env.
 projeto: meu-projeto
-base_url_env: BASE_URL          # ou base_url: https://...
+base_url_env: BASE_URL          # ambiente publicado (dev/homolog). Nunca o app subido local.
 pasta_testes: testes            # testes da PBI em testes/<pbi>/*.spec.ts
 saida: saida
 sessao_validade_horas: 8        # sessão mais nova que isso não refaz login
@@ -29,6 +29,7 @@ perfis:                         # um processo do Playwright por perfil
   - nome: docente
     usuario_env: QA_DOCENTE_USUARIO
     senha_env: QA_DOCENTE_SENHA
+    nota: "docente com permissão de relatórios"   # o que a conta tem de especial (aparece no qa perfis)
 
 evidencias:
   video: webm                   # webm (rápido, sem recodificar) ou mp4
