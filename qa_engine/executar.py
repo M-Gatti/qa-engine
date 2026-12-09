@@ -24,6 +24,32 @@ def _npx() -> str:
     return shutil.which("npx") or shutil.which("npx.cmd") or "npx"
 
 
+# No Windows, .cmd e .bat passam pelo cmd.exe, que interpreta estes caracteres nos argumentos.
+_CMD_ESPECIAIS = set('|&<>^"%')
+
+
+def comando_playwright(raiz: Path) -> list[str]:
+    """Playwright chamado pelo Node, sem npx nem shell.
+    O npx.cmd do Windows passa pelo cmd.exe, que corta argumentos como --grep-invert "A|B"."""
+    for partes in (("@playwright", "test", "cli.js"), ("playwright", "cli.js")):
+        cli = raiz.joinpath("node_modules", *partes)
+        if cli.exists():
+            return [shutil.which("node") or "node", str(cli)]
+    return [_npx(), "playwright"]
+
+
+def conferir_argumentos(cmd: list[str]) -> None:
+    """Recusa argumento que o cmd.exe interpretaria quando o comando é um .cmd/.bat."""
+    exe = (shutil.which(cmd[0]) or cmd[0]).lower()
+    if not exe.endswith((".cmd", ".bat")):
+        return
+    ruins = [a for a in cmd[1:] if _CMD_ESPECIAIS & set(a)]
+    if ruins:
+        raise ErroConfig(
+            f"o Playwright do projeto não foi encontrado e o {Path(exe).name} cortaria o argumento "
+            f"'{ruins[0]}' no Windows. Rode 'qa setup' para instalar o @playwright/test no projeto.")
+
+
 def _qa_run(cfg: Config, modo: str, perfis: list[Perfil], saida: Path, pbi: str | None = None) -> str:
     return json.dumps(
         {
@@ -44,15 +70,50 @@ def _qa_run(cfg: Config, modo: str, perfis: list[Perfil], saida: Path, pbi: str 
 TEMPO_LIMITE = 124  # código de saída quando o processo passa do tempo
 
 
-def _executar(cmd: list[str], cwd: Path, amb: dict, log: Path, limite_s: float | None = None) -> int:
+# Linhas de andamento do Playwright (reporter list/line): "[3/11] [perfil] › ...", "✓ 3 [perfil] ...", "✘ ..."
+_PROGRESSO = re.compile(r"^\s*(\[\d+/\d+\]|[✓✔✘✗×]\s|ok \d+ |x \d+ )")
+
+
+def _ecoar(linha: str, prefixo: str = "") -> None:
+    """Mostra uma linha curta no terminal sem quebrar em console que não aceita UTF-8."""
+    import sys
+    texto = "  " + prefixo + re.sub(r"\x1b\[[0-9;]*m", "", linha.strip())[:140]
+    enc = getattr(sys.stdout, "encoding", None) or "utf-8"
+    print(texto.encode(enc, "replace").decode(enc), flush=True)
+
+
+def _executar(cmd: list[str], cwd: Path, amb: dict, log: Path, limite_s: float | None = None,
+              eco: bool = False, prefixo: str = "") -> int:
+    """Roda o comando com a saída inteira no log. Com eco, mostra no terminal só as linhas de andamento."""
+    conferir_argumentos(cmd)
+    import threading
     with open(log, "a", encoding="utf-8") as f:
         f.write(f"\n$ {' '.join(cmd)}  [{datetime.now():%Y-%m-%d %H:%M:%S}]\n")
         f.flush()
         exe = shutil.which(cmd[0]) or cmd[0]
+        proc = subprocess.Popen([exe, *cmd[1:]], cwd=cwd, env=amb, stdout=subprocess.PIPE,
+                                stderr=subprocess.STDOUT, text=True, encoding="utf-8", errors="replace")
+        estourou = threading.Event()
+
+        def encerrar() -> None:
+            estourou.set()
+            proc.kill()
+
+        relogio = threading.Timer(limite_s, encerrar) if limite_s else None
+        if relogio:
+            relogio.daemon = True
+            relogio.start()
         try:
-            proc = subprocess.run([exe, *cmd[1:]], cwd=cwd, env=amb, stdout=f, stderr=subprocess.STDOUT,
-                                  timeout=limite_s)
-        except subprocess.TimeoutExpired:
+            for linha in proc.stdout:
+                f.write(linha)
+                if eco and _PROGRESSO.match(linha):
+                    f.flush()
+                    _ecoar(linha, prefixo)
+            proc.wait()
+        finally:
+            if relogio:
+                relogio.cancel()
+        if estourou.is_set():
             f.write(f"\n[qa] passou de {limite_s:.0f}s: processo encerrado\n")
             return TEMPO_LIMITE
     return proc.returncode
@@ -66,12 +127,12 @@ def rodar_playwright(cfg: Config, modo: str, perfis: list[Perfil], saida: Path, 
     amb.update(env_extra or {})
     amb["QA_RUN"] = _qa_run(cfg, modo, perfis, saida, pbi)
     amb.setdefault("FORCE_COLOR", "0")
-    cmd = [_npx(), "playwright", "test", "-c", str(cfg.raiz / cfg.playwright_config)]
+    cmd = [*comando_playwright(cfg.raiz), "test", "-c", str(cfg.raiz / cfg.playwright_config)]
     if headed:
         cmd.append("--headed")
     cmd += extra or []
     limite = float(cfg.login.get("limite_s", 300)) if modo == "login" else float(cfg.limite_execucao_s)
-    return _executar(cmd, cfg.raiz, amb, log, limite)
+    return _executar(cmd, cfg.raiz, amb, log, limite, eco=modo != "login")
 
 
 # ---------- sessões ----------

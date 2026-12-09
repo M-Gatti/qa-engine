@@ -9,10 +9,11 @@
 Motor de QA com um comando por etapa. Ele roda os testes, gera a evidência e anexa no Azure DevOps sem IA no meio, e imprime só um resumo curto. A IA (Cursor, Claude, outra) entra para escrever casos e testes, não para executar passo a passo.
 
 ```
+qa perfis           perfis, contas (só o nome da variável) e sessões; nunca mostra valor
 qa login            sessão por perfil (cookies + localStorage + sessionStorage), reaproveitada por 8h
 qa novo <pbi>       cria testes/<pbi>/ com o modelo
 qa rodar <pbi>      executar + evidências
-qa executar <pbi>   roda os testes da PBI em todos os perfis (um projeto do Playwright por perfil)
+qa executar <pbi>   roda os testes da PBI em todos os perfis (um projeto do Playwright por perfil), com uma linha por caso na tela
 qa evidencias <pbi> 1 vídeo por perfil + vídeos manuais do mobile + PDF de resumo
 qa plano <pbi> --task <id>     o que vai ser anexado na Task de QA, com hash
 qa aplicar <pbi> --hash <h>    anexa só se o hash bater e lê a Task de volta para conferir
@@ -27,7 +28,9 @@ qa setup            confere o ambiente e copia os modelos para o projeto
 
 Código de saída: `0` ok, `1` falha de teste ou de etapa, `2` trava ou configuração. Detalhe sempre em arquivo, em `saida/<pbi>/`.
 
-Specs: `0015`, `0016` e `0017` (repositório pessoal de specs). Versão 0.4.
+Specs: `0015`, `0016`, `0017` e `0023` (repositório pessoal de specs). Versão 0.5.
+
+No Windows, o Playwright é chamado pelo Node (`node_modules/@playwright/test/cli.js`), sem `npx` nem `cmd.exe`, para que filtros como `--grep-invert "A|B"` cheguem inteiros.
 
 ## Quem decide o quê
 
@@ -63,6 +66,12 @@ Depois: copie `.env.exemplo` para `.env`, preencha, ajuste `qa.config.yaml` e o 
 ## Botões
 
 No Cursor/VS Code: **Terminal > Run Task > QA: rodar** (pede a PBI). Fora dele: duplo clique em `botoes\qa-executar.bat`. Os dois chamam `.venv\Scripts\qa.exe`.
+
+## Fluxo por PBI
+
+O passo a passo de toda PBI, com quem faz cada etapa (você, script, Cursor ou Claude) e o custo de cada uma,
+está em [docs/fluxo-pbi.md](docs/fluxo-pbi.md). As regras que o Cursor segue em todo chat ficam em
+`.cursor/rules/qa-motor.mdc`, que o `qa setup` atualiza a cada versão.
 
 ## Testes de uma PBI
 

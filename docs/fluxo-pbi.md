@@ -1,0 +1,47 @@
+# Fluxo por PBI
+
+O caminho de toda PBI nova, do card à evidência anexada. A regra é simples: **o que é mecânico é
+comando `qa` (zero token), o Cursor entra onde há julgamento sobre a PBI, e o Claude entra no motor**.
+
+## Quem faz o quê
+
+| Quem | Faz | Não faz |
+|---|---|---|
+| Você | aprova, roda os comandos (botões da Central ou terminal), decide | trabalho repetitivo à mão |
+| Script (`qa`) | login, execução, evidência, plano com hash, anexo, registro, limpeza | julgamento |
+| Cursor (IA do cliente) | lê a PBI, escreve casos e testes, corrige teste que falhou | rodar coisa que o `qa` roda; subir app local |
+| Claude (fora do cliente) | motor, prompts, regras, diagnóstico de falha de ambiente ou do `qa` | ler caso, conta, build ou evidência do cliente |
+
+## Etapas
+
+| # | Etapa | Quem | Como | Custo |
+|---|---|---|---|---|
+| 0 | Preparar | você | `qa perfis` (contas e sessões) e `qa novo <pbi>` | 0 |
+| 1 | Ler a PBI e levantar dúvidas | Cursor | prompt `1-ler-pbi.md`, chat novo, MCP do board ligado | baixo |
+| 2 | Casos de teste | Cursor + você | prompt `2-casos.md`; você responde "aprovado" | médio |
+| 3 | Testes automatizados | Cursor | prompt `3-testes.md` (parte da gravação do codegen, se houver) | médio |
+| 4 | Rodar | você | `qa rodar <pbi>` (botão Rodar) | 0 |
+| 5 | Falhou | Cursor | prompt `4-corrigir-falha.md`, só com a linha do erro | baixo |
+| 5b | Falhou por ambiente ou pelo `qa` | Claude | Central > Ponte > Pacote para o Claude | baixo |
+| 6 | Evidência e anexo | você | botões Evidências, Plano e Aprovar (ou prompt `5-aprovar-plano.md`) | 0 |
+| 7 | Resultado no Test Plans | você | `qa registrar <pbi>` (plano com hash, depois aprovar) | 0 |
+
+**Funcionalidade com várias PBIs** (ex.: uma tela que junta itens de PBIs diferentes): use a PBI principal
+como pasta (`testes/<principal>/`), cite as outras no `PBI.md` e no nome de cada caso.
+
+## Sinais de que saiu do trilho (pare e volte)
+
+- O Cursor quer subir o app local, instalar dependência do app ou usar login mock.
+- Apareceu um segundo `.env`, ou alguém pediu para colar senha ou token no chat.
+- Teste criado fora da pasta de testes do harness (por exemplo, no repo do app).
+- `npx playwright` ou `npx <pacote>@<versão>` no lugar do `qa`.
+- `if` no teste para decidir o esperado: vira dois casos, com o perfil no `perfis.yaml`.
+- Mais de duas tentativas de correção do mesmo erro.
+
+## Token: onde vai e como economizar
+
+- Execução não gasta token: rodar 10 ou 1.000 casos custa o mesmo. Rode você, pelos botões.
+- O gasto do Cursor está em ler e escrever. Chat novo por etapa, modelo pela tabela de `.qa/prompts/README.md`,
+  e só a linha do erro quando algo falha.
+- O Claude recebe o pacote da Central: resumo e erro, já sem e-mail, URL, token e caminho de usuário.
+  Cada pacote e cada envio ficam no `ponte.md`, com tokens estimados por IA.

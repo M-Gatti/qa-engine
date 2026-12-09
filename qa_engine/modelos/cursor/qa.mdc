@@ -1,18 +1,9 @@
 ---
-description: Regras do harness de QA (qa-engine)
+description: Padrões deste projeto no harness de QA (as regras do motor estão em qa-motor.mdc)
 alwaysApply: true
 ---
-- Português do Brasil, respostas curtas.
-- Trabalho mecânico é sempre um comando qa (rodar, evidências, plano, anexar). Nunca faça esses passos à mão nem por MCP.
-  qa setup | qa login | qa novo <pbi> | qa rodar <pbi> | qa executar <pbi> | qa evidencias <pbi> | qa plano <pbi> --task <id> | qa aplicar <pbi> --hash <h> | qa status <pbi>
-- No terminal, qa é .venv\Scripts\qa.exe (Windows) ou .venv/bin/qa.
-- Rode o comando uma vez e leia só o resumo impresso (código 0 = ok). Não abra relatorio.json, logs, vídeos, PDFs, .auth/ nem .env.
-- Falhou: leia só a linha do erro; no máximo 2 tentativas de correção, depois pare e me mostre o erro.
-- Não cole saídas longas. Não rode o Playwright direto (npx playwright): use qa.
-- Nada vai para o Azure DevOps sem eu responder "aprovado <hash>".
-- .qa/ é do motor (qa-engine): não edite; ajuste do projeto fica em qa.config.yaml, no login e na pasta de testes.
-
 ## Padrões deste projeto (preencha uma vez)
+- Ambiente: <dev ou homolog, o mesmo do base_url do qa.config.yaml>
 - Casos de teste: <arquivo do padrão de casos e script de publicação>
 - Padrão de teste: testes/<pbi>/<pbi>.spec.ts, import de ../../.qa/motor/fixtures e ../../.qa/motor/interacao; nome do teste = ID do caso + título; perfil pela fixture "perfil".
 - Casos por perfil: testes/<pbi>/perfis.yaml.
