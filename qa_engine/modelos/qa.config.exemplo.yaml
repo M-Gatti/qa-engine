@@ -11,7 +11,8 @@ navegador:
 tentativas: 0                   # retries do Playwright por teste
 # playwright_config: qa.playwright.config.ts   # padrão; não mexe no config do projeto
 # pasta_sessoes: .auth
-# regra_cursor: false            # não criar .cursor/rules/qa.mdc (regras já no AGENTS.md)
+# regra_cursor: false            # não criar a .cursor/rules/qa.mdc genérica (o projeto tem as próprias regras)
+# regra_motor: false             # não criar a .cursor/rules/qa-motor.mdc (fica só o .qa/REGRAS.md)
 
 # Login próprio do projeto (opcional). Sem isto, o qa usa login/login.setup.ts.
 # login:

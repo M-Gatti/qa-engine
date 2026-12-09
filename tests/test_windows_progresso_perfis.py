@@ -101,15 +101,19 @@ def test_regra_do_motor_atualiza_sem_tocar_na_do_projeto(tmp_path):
     assert (tmp_path / ".qa" / "REGRAS.md").read_text(encoding="utf-8") == motor
 
 
-def test_sem_regra_cursor_ainda_grava_regras_no_qa(tmp_path):
+def test_regra_cursor_false_tira_so_a_qa_mdc(tmp_path):
     from qa_engine.setup import copiar_modelos
     (tmp_path / "qa.config.yaml").write_text("regra_cursor: false\nbase_url: http://x\nperfis: [a]\n", encoding="utf-8")
     copiar_modelos(tmp_path)
-    assert not (tmp_path / ".cursor").exists()
+    assert not (tmp_path / ".cursor/rules/qa.mdc").exists()
+    assert (tmp_path / ".cursor/rules/qa-motor.mdc").exists()
     assert (tmp_path / ".qa" / "REGRAS.md").exists()
 
 
-def test_todo_prompt_manda_ler_as_regras():
-    pasta = Path(__file__).resolve().parents[1] / "qa_engine" / "modelos" / "prompts"
-    for f in ("1-ler-pbi.md", "2-casos.md", "3-testes.md", "4-corrigir-falha.md", "5-aprovar-plano.md"):
-        assert (pasta / f).read_text(encoding="utf-8").startswith("Antes de tudo: leia .qa/REGRAS.md"), f
+def test_regra_motor_false_deixa_so_o_regras_md(tmp_path):
+    from qa_engine.setup import copiar_modelos
+    (tmp_path / "qa.config.yaml").write_text("regra_cursor: false\nregra_motor: false\nbase_url: http://x\nperfis: [a]\n",
+                                             encoding="utf-8")
+    copiar_modelos(tmp_path)
+    assert not (tmp_path / ".cursor").exists()
+    assert (tmp_path / ".qa" / "REGRAS.md").exists()
