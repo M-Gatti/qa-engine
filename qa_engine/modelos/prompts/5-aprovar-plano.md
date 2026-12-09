@@ -1,3 +1,4 @@
+Antes de tudo: leia .qa/REGRAS.md (regras do motor) e siga. Vale mesmo com o chat aberto em outra pasta.
 Etapa 4: anexar as evidências na Task de QA (informo PBI e Task).
 1. Rode `qa status <pbi>`. Se a última execução não estiver APROVADO, pare e me avise.
 2. Rode `qa evidencias <pbi>` se a pasta de evidências estiver vazia ou for de uma execução antiga.
