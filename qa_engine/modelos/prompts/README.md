@@ -1,7 +1,7 @@
 # Prompts-padrão (qa-engine)
 
 O fluxo completo (quem faz cada etapa e o custo) está no docs/fluxo-pbi.md do qa-engine.
-As regras que valem em todo chat estão em .cursor/rules/qa-motor.mdc (cópia em .qa/REGRAS.md).
+As regras que valem em todo chat estão em .cursor/rules/qa-motor.mdc e em .qa/REGRAS.md. Cada prompt manda ler o .qa/REGRAS.md primeiro, porque a regra do Cursor só carrega quando o chat está aberto na pasta do harness.
 
 Uso: chat novo por etapa, digitando só `@.qa/prompts/<arquivo> PBI <número>`.
 Ligue no chat apenas o MCP que a etapa pede; desligue ao terminar.
