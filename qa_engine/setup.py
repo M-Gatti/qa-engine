@@ -77,8 +77,10 @@ def copiar_modelos(raiz: Path) -> list[str]:
     for origem, destino, sobrescreve in COPIAS:
         if origem == "login/login.setup.ts" and (bruto.get("login") or {}).get("comando"):
             continue  # o projeto tem login próprio
-        if origem.startswith("cursor/") and destino.startswith(".cursor/") and bruto.get("regra_cursor") is False:
-            continue  # o projeto mantém as regras no AGENTS.md (aponta para .qa/REGRAS.md)
+        if origem == "cursor/qa.mdc" and bruto.get("regra_cursor") is False:
+            continue  # o projeto tem as próprias regras: não cria a qa.mdc genérica
+        if origem == "cursor/qa-motor.mdc" and destino.startswith(".cursor/") and bruto.get("regra_motor") is False:
+            continue  # o projeto não quer a regra do motor no Cursor (fica só o .qa/REGRAS.md)
         base = editor if origem in EDITOR and not destino.startswith(".qa/") else raiz
         dst = base / destino
         if dst.exists() and not sobrescreve:
