@@ -161,3 +161,16 @@ def test_previa_para_redes(tmp_path):
     html, _ = _montar(tmp_path, proj)
     assert 'property="og:image" content="https://m-gatti.github.io/qa-engine/og.png"' in html
     assert (tmp_path / "pub" / "og.png").exists()
+
+
+def test_cartao_mostra_revisao_ou_sem_registro(tmp_path):
+    a = _projeto(tmp_path, "com-registro", "TODO-9", _linhas(2), {"nome": "Com registro"})
+    pasta = a / "testes" / "TODO-9"
+    pasta.mkdir(parents=True)
+    (pasta / "revisao.json").write_text(json.dumps({"propostos_ia": 4, "iguais": ["CT-01", "CT-02"], "ajustados": ["CT-03"],
+                                                    "descartados": ["CT-04"], "acrescentados": ["CT-05"]}), encoding="utf-8")
+    b = _projeto(tmp_path, "sem-registro", "LOJA-9", _linhas(2), {"nome": "Sem registro"})
+    html, _ = _montar(tmp_path, a, b)
+    assert ("4 proposto(s) pela IA: 2 aprovado(s) como estava(m), 1 ajustado(s) pelo QA, 1 descartado(s) pelo QA; "
+            "1 acrescentado(s) pelo QA") in html
+    assert "rascunho da IA não registrado" in html
