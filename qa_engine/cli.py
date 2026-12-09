@@ -15,6 +15,7 @@ from . import limpar as lp
 from . import executar as ex
 from . import plano as pl
 from . import relatorio as rl
+from . import revisao as rv
 from .ado import ErroApi, ErroTrava
 from .config import ErroConfig, carregar
 
@@ -219,6 +220,22 @@ def cmd_status(a) -> int:
     return 0
 
 
+def cmd_revisao(a) -> int:
+    cfg = carregar()
+    pasta = ex.pasta_testes_pbi(cfg, a.pbi)
+    try:
+        d = rv.registrar(pasta)
+    except rv.ErroRevisao as e:
+        print(f"PARADO: {e}")
+        return 2
+    print(f"qa revisao {a.pbi}: {rv.frase(d)}")
+    for chave, rot in (("ajustados", "ajustados"), ("descartados", "descartados"), ("acrescentados", "acrescentados pelo QA")):
+        if d[chave]:
+            print(f"  {rot}: {', '.join(d[chave])}")
+    print(f"  arquivo: {ex._rel(cfg, pasta / rv.REGISTRO)}")
+    return 0
+
+
 def cmd_resumo(a) -> int:
     cfg = carregar()
     linhas, dados = an.resumo_periodo(cfg, a.dias)
@@ -347,6 +364,10 @@ def montar_parser() -> argparse.ArgumentParser:
     s.add_argument("pbi")
     s.add_argument("--hash", help="hash do plano aprovado")
     s.set_defaults(f=cmd_registrar)
+
+    s = sub.add_parser("revisao", help="rascunho da IA × casos aprovados (casos-ia.md e casos.md)")
+    s.add_argument("pbi")
+    s.set_defaults(f=cmd_revisao)
 
     s = sub.add_parser("status", help="estado da PBI sem rodar nada")
     s.add_argument("pbi")

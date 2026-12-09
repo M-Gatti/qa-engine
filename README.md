@@ -20,6 +20,7 @@ qa status <pbi>     estado da PBI sem rodar nada (com instáveis e falhas recorr
 qa resumo [--dias N]           o período em até 15 linhas: execuções, falhas por tipo, instáveis
 qa limpar <pbi> --task <id>    plano para apagar do PC o que já está anexado na Task (e --hash para apagar)
 qa registrar <pbi>             plano do resultado no Test Plans (e --hash para registrar e conferir)
+qa revisao <pbi>               rascunho da IA × casos aprovados: o que o QA manteve, ajustou, descartou ou acrescentou
 qa rodar <pbi> --com-massa     gera a massa do projeto antes de executar
 qa setup            confere o ambiente e copia os modelos para o projeto
 ```
@@ -27,6 +28,18 @@ qa setup            confere o ambiente e copia os modelos para o projeto
 Código de saída: `0` ok, `1` falha de teste ou de etapa, `2` trava ou configuração. Detalhe sempre em arquivo, em `saida/<pbi>/`.
 
 Specs: `0015`, `0016` e `0017` (repositório pessoal de specs). Versão 0.4.
+
+## Quem decide o quê
+
+| Etapa | Script (sem IA) | IA | QA |
+|---|---|---|---|
+| Ler a PBI e levantar dúvidas | | propõe dúvidas e riscos | decide o que perguntar ao PO |
+| Casos de teste | `qa revisao` compara rascunho e aprovado | escreve o rascunho (`casos-ia.md`) | aprova, ajusta, descarta ou acrescenta (`casos.md`) |
+| Testes automatizados | | escreve o código dos testes | revisa e decide o que vira teste automatizado |
+| Execução e evidências | `qa rodar`: roda, grava vídeo e PDF | | confere o resultado |
+| Anexar e registrar | `qa plano` / `qa aplicar` / `qa registrar`, com hash | | aprova o plano antes de gravar |
+
+O rascunho da IA fica guardado e não pode ser editado depois do registro (o `qa revisao` para com código 2 se ele mudar). As suítes da rotina diária são anteriores a esse registro, então o painel mostra "rascunho da IA não registrado" para elas. Spec `0022`.
 
 ## Instalação (Windows, PowerShell, na pasta do projeto de testes)
 
