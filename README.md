@@ -67,6 +67,11 @@ Depois: copie `.env.exemplo` para `.env`, preencha, ajuste `qa.config.yaml` e o 
 
 No Cursor/VS Code: **Terminal > Run Task > QA: rodar** (pede a PBI). Fora dele: duplo clique em `botoes\qa-executar.bat`. Os dois chamam `.venv\Scripts\qa.exe`.
 
+## Versões
+
+Cada versão nova (pyproject.toml) com os testes verdes no `main` vira uma release `v<versão>` com o wheel anexado
+(`.github/workflows/release.yml`). O botão **Instalar / atualizar qa** da Central QA baixa a última release e instala.
+
 ## Fluxo por PBI
 
 O passo a passo de toda PBI, com quem faz cada etapa (você, script, Cursor ou Claude) e o custo de cada uma,
