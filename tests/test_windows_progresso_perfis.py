@@ -107,3 +107,9 @@ def test_sem_regra_cursor_ainda_grava_regras_no_qa(tmp_path):
     copiar_modelos(tmp_path)
     assert not (tmp_path / ".cursor").exists()
     assert (tmp_path / ".qa" / "REGRAS.md").exists()
+
+
+def test_todo_prompt_manda_ler_as_regras():
+    pasta = Path(__file__).resolve().parents[1] / "qa_engine" / "modelos" / "prompts"
+    for f in ("1-ler-pbi.md", "2-casos.md", "3-testes.md", "4-corrigir-falha.md", "5-aprovar-plano.md"):
+        assert (pasta / f).read_text(encoding="utf-8").startswith("Antes de tudo: leia .qa/REGRAS.md"), f
