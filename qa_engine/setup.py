@@ -32,6 +32,8 @@ COPIAS = [
     ("env.exemplo", ".env.exemplo", True),
     ("vscode/tasks.json", ".vscode/tasks.json", False),
     ("cursor/qa.mdc", ".cursor/rules/qa.mdc", False),
+    ("cursor/qa-motor.mdc", ".cursor/rules/qa-motor.mdc", True),   # regras do motor: sempre atualizadas
+    ("cursor/qa-motor.mdc", ".qa/REGRAS.md", True),                # a mesma regra, para quem usa AGENTS.md
     ("botoes/qa-setup.bat", "botoes/qa-setup.bat", False),
     ("botoes/qa-login.bat", "botoes/qa-login.bat", False),
     ("botoes/qa-executar.bat", "botoes/qa-executar.bat", False),
@@ -54,7 +56,7 @@ def _cmd(*args: str, cwd: Path | None = None) -> tuple[int, str]:
         return 1, str(e)
 
 
-EDITOR = {"vscode/tasks.json", "cursor/qa.mdc"}  # vão para a pasta aberta no Cursor
+EDITOR = {"vscode/tasks.json", "cursor/qa.mdc", "cursor/qa-motor.mdc"}  # vão para a pasta aberta no Cursor
 
 
 def _config_bruta(raiz: Path) -> dict:
@@ -75,9 +77,9 @@ def copiar_modelos(raiz: Path) -> list[str]:
     for origem, destino, sobrescreve in COPIAS:
         if origem == "login/login.setup.ts" and (bruto.get("login") or {}).get("comando"):
             continue  # o projeto tem login próprio
-        if origem == "cursor/qa.mdc" and bruto.get("regra_cursor") is False:
-            continue  # o projeto mantém as regras no AGENTS.md
-        base = editor if origem in EDITOR else raiz
+        if origem.startswith("cursor/") and destino.startswith(".cursor/") and bruto.get("regra_cursor") is False:
+            continue  # o projeto mantém as regras no AGENTS.md (aponta para .qa/REGRAS.md)
+        base = editor if origem in EDITOR and not destino.startswith(".qa/") else raiz
         dst = base / destino
         if dst.exists() and not sobrescreve:
             mantidos.append(destino)
@@ -144,15 +146,17 @@ def rodar(raiz: Path, instalar: bool = True) -> int:
             if c2 != 0:
                 print(f"  FALTA @playwright/test: npm install falhou ({s2.splitlines()[-1] if s2 else ''})")
         if tem_pw:
-            c3, s3 = _cmd("npx", "playwright", "--version", cwd=raiz)
+            from .executar import comando_playwright
+            pw = comando_playwright(raiz)
+            c3, s3 = _cmd(*pw, "--version", cwd=raiz)
             import re
             versao = re.search(r"Version ([\d.]+)", s3 or "")
             print(f"  {'OK' if c3 == 0 else 'FALTA'} Playwright {versao.group(1) if versao else ''}")
             if instalar and os.environ.get("PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD") == "1":
                 print("  AVISO navegadores não instalados (PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1)")
             elif instalar:
-                _cmd("npx", "playwright", "install", "ffmpeg", cwd=raiz)  # gravação de vídeo
-                c4, _ = _cmd("npx", "playwright", "install", "chromium", cwd=raiz)
+                _cmd(*pw, "install", "ffmpeg", cwd=raiz)  # gravação de vídeo
+                c4, _ = _cmd(*pw, "install", "chromium", cwd=raiz)
                 print(f"  {'OK' if c4 == 0 else 'AVISO'} navegador chromium"
                       f"{'' if c4 == 0 else ' não instalado (use navegador.canal: chrome ou msedge no qa.config.yaml)'}")
         else:
