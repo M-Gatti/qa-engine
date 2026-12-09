@@ -1,3 +1,4 @@
+Antes de tudo: leia .qa/REGRAS.md (regras do motor) e siga. Vale mesmo com o chat aberto em outra pasta.
 Corrigir falha de teste (máximo 2 rodadas no total).
 1. Use só a linha "x [perfil] teste: erro" do resumo do qa executar.
 2. Abra apenas o teste que falhou e o error-context.md dele em saida/<pbi>/<última>/test-results/ (não abra vídeos, traces nem o relatorio.json).

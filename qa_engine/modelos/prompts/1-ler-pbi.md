@@ -1,3 +1,4 @@
+Antes de tudo: leia .qa/REGRAS.md (regras do motor) e siga. Vale mesmo com o chat aberto em outra pasta.
 Etapa 1: ler a PBI informada.
 1. Leia a PBI (descrição, CAs, RGNs, anexos de texto). Não leia comentários antigos nem PBIs ligadas, salvo se um CA depender delas.
 2. Rode `qa novo <pbi>` e escreva <pasta_testes>/<pbi>/PBI.md com, no máximo, 40 linhas:

@@ -1,3 +1,4 @@
+Antes de tudo: leia .qa/REGRAS.md (regras do motor) e siga. Vale mesmo com o chat aberto em outra pasta.
 Etapa 2: casos de teste da PBI informada.
 Leia só <pasta_testes>/<pbi>/PBI.md e o padrão de casos listado na regra qa (Padrões deste projeto).
 1. Escreva os casos no padrão, cobrindo cada CA/RGN do PBI.md (cada caso cita o CA/RGN que cobre). Inclua estado de erro quando o CA permitir. Cada caso começa com o ID (CT-01, CT-02...).
