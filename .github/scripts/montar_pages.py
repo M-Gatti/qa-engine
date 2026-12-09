@@ -94,6 +94,7 @@ class Suite:
     ultima: list[dict] = field(default_factory=list)
     indisponivel: str = ""
     links: list[tuple[str, str]] = field(default_factory=list)
+    revisao: dict | None = None  # rascunho da IA × casos aprovados (spec 0022)
 
     @property
     def passou(self) -> int:
@@ -134,6 +135,13 @@ def carregar(projetos: list[Path], destino: Path) -> list[Suite]:
                 i["projeto"] = nome_proj
             s = Suite(nome_proj, pbi.name, meta.get("nome") or nome_proj, meta.get("alvo", ""), meta.get("cobre", ""),
                       hist, indisponivel=indisp)
+            for rj in proj.rglob(f"{pbi.name}/revisao.json"):
+                if saida not in rj.parents:
+                    try:
+                        s.revisao = json.loads(rj.read_text(encoding="utf-8"))
+                    except json.JSONDecodeError:
+                        pass
+                    break
             ultima = (pbi / "ultima.txt").read_text().strip() if (pbi / "ultima.txt").exists() else ""
             if not ultima and hist:
                 ultima = max(hist, key=lambda x: x.get("data", "")).get("execucao", "")
@@ -303,6 +311,20 @@ def grafico(dias: list[tuple[str, int, int]], evs: list[dict], fim: date) -> str
 <details class="tabela"><summary>Ver os dados em tabela</summary><table><thead><tr><th>Dia</th><th>Passaram</th><th>Aprovação</th></tr></thead><tbody>{tabela}</tbody></table></details>"""
 
 
+def frase_revisao(d: dict | None) -> str:
+    """O que a IA propôs e o que o QA decidiu; sem registro, diz isso (spec 0022)."""
+    if not d:
+        return "rascunho da IA não registrado (suíte anterior ao registro, que começou em 09/12/2026)"
+    partes = [f"{d.get('propostos_ia', 0)} proposto(s) pela IA: {len(d.get('iguais', []))} aprovado(s) como estava(m)"]
+    for chave, rot in (("ajustados", "ajustado(s) pelo QA"), ("descartados", "descartado(s) pelo QA")):
+        if d.get(chave):
+            partes.append(f"{len(d[chave])} {rot}")
+    txt = ", ".join(partes)
+    if d.get("acrescentados"):
+        txt += f"; {len(d['acrescentados'])} acrescentado(s) pelo QA"
+    return txt
+
+
 def cartao_suite(s: Suite) -> str:
     perfis = ", ".join(sorted({i.get("perfil", "") for i in s.ultima if i.get("perfil")})) or "–"
     dur = sum(int(i.get("duracao_ms") or 0) for i in s.ultima)
@@ -312,6 +334,8 @@ def cartao_suite(s: Suite) -> str:
     links = "".join(f'<a href="{E(href)}" target="_blank" rel="noopener">{E(txt)}{SETA}</a>' for txt, href in s.links)
     aviso = f'<p class="aviso">{E(s.indisponivel)}</p>' if s.indisponivel else ""
     cobre = f'<div class="larga"><dt>Cobre</dt><dd>{E(s.cobre)}</dd></div>' if s.cobre else ""
+    if s.pbi:
+        cobre += f'<div class="larga"><dt>Casos: IA × QA</dt><dd>{E(frase_revisao(s.revisao))}</dd></div>'
     return f"""<article class="cartao suite" id="suite-{E(s.projeto)}">
   <header><h3>{E(s.nome)}</h3>{chip(s.estado)}</header>
   <p class="alvo mono">{E(s.alvo or s.projeto)}{' · ' + E(s.pbi) if s.pbi else ''}</p>{aviso}
