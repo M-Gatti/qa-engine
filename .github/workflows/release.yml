@@ -1,0 +1,56 @@
+name: release
+
+# Versão nova no pyproject.toml + testes verdes no main = release v<versão> com o wheel anexado.
+# A Central QA baixa o wheel da última release no botão "Instalar / atualizar qa".
+on:
+  workflow_run:
+    workflows: [testes]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    if: github.event_name == 'workflow_dispatch' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push')
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Versão
+        id: v
+        run: echo "versao=$(python -c "import tomllib;print(tomllib.load(open('pyproject.toml','rb'))['project']['version'])")" >> "$GITHUB_OUTPUT"
+      - name: Já existe release desta versão?
+        id: existe
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if gh release view "v${{ steps.v.outputs.versao }}" >/dev/null 2>&1; then echo "sim=1" >> "$GITHUB_OUTPUT"; else echo "sim=0" >> "$GITHUB_OUTPUT"; fi
+      - name: Gera o wheel e confere a versão dentro dele
+        if: steps.existe.outputs.sim == '0'
+        run: |
+          pip wheel --no-deps -w dist .
+          python - <<'EOF'
+          import glob, zipfile
+          v = "${{ steps.v.outputs.versao }}"
+          whl = glob.glob(f"dist/qa_engine-{v}-py3-none-any.whl")
+          assert len(whl) == 1, whl
+          init = zipfile.ZipFile(whl[0]).read("qa_engine/__init__.py").decode()
+          assert f'__version__ = "{v}"' in init, "versão do __init__ diferente do pyproject"
+          EOF
+      - name: Cria a release
+        if: steps.existe.outputs.sim == '0'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "v${{ steps.v.outputs.versao }}" dist/qa_engine-*.whl \
+            --target "${{ github.event.workflow_run.head_sha || github.sha }}" \
+            --title "qa-engine ${{ steps.v.outputs.versao }}" \
+            --notes "Wheel para instalar com pip. A Central QA baixa esta release no botão Instalar / atualizar qa."
