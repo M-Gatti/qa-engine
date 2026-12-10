@@ -260,6 +260,12 @@ def test_explorar_ponta_a_ponta(tmp_path):
             assert falhas and all(n == "GET /api/nao-existe" for n, _ in falhas), (falhas, r.stdout[-2000:])
             assert rel["run"]["stats"]["requests"]["total"] >= 4
 
+        # as duas opções do Chromium (no CI os dois estão instalados; local com QA_CANAL fixo, pula)
+        if not os.environ.get("QA_CANAL"):
+            for nav in ("headless", "chromium"):
+                cod, out = qa(projeto, "explorar", "home", "--perfil", "aluno", "--navegador", nav)
+                assert cod == 0 and "1/1 perfil(is)" in out, (nav, out)
+
         # segunda execução: índice mostra mudanças desde a anterior
         cod, out = qa(projeto, "explorar", "home", "--perfil", "aluno")
         assert cod == 0 and "mudanças em aluno desde" in out, out
@@ -268,6 +274,11 @@ def test_explorar_ponta_a_ponta(tmp_path):
         # página que sai do site (login de outro host): falha clara, sem mapa
         cod, out = qa(projeto, "explorar", "fora", "--perfil", "aluno")
         assert cod == 1 and "saiu do site: localhost" in out, out
+        # falha em todos os perfis não apaga o índice do último mapa bom
+        indice_antes = (raiz / "MAPA.md").read_text(encoding="utf-8")
+        cod, out = qa(projeto, "explorar", "home", "--perfil", "aluno", "--rota", "/vai-pra-fora.html")
+        assert cod == 1 and "último mapa bom continua" in out, out
+        assert (raiz / "MAPA.md").read_text(encoding="utf-8") == indice_antes
     finally:
         site.shutdown()
 
@@ -303,3 +314,21 @@ def test_erro_do_log(tmp_path):
     log.write_text("$ a\nError: velho\n$ b\nTypeError: x is not iterable para fulano@exemplo-falso.test\n", encoding="utf-8")
     assert xp.erro_do_log(log) == "TypeError: x is not iterable para <email>"
     assert "não gravou" in xp.erro_do_log(tmp_path / "nao-existe.log")
+
+
+def test_navegador(tmp_path, monkeypatch):
+    from qa_engine.config import ErroConfig as EC, validar_canal
+    from qa_engine import executar as ex
+    assert validar_canal("") == "auto" and validar_canal("Headless") == "headless" and validar_canal("msedge") == "msedge"
+    with pytest.raises(EC, match="inválido"):
+        validar_canal("firefoxx")
+    cfg = _cfg(tmp_path)
+    for canal, teste, explorar in (("auto", "", "auto"), ("headless", "", "headless"), ("chromium", "chromium", "chromium"),
+                                   ("msedge", "msedge", "msedge")):
+        cfg.canal = canal
+        assert json.loads(ex._qa_run(cfg, "testes", cfg.perfis, tmp_path))["canal"] == teste
+        assert json.loads(ex._qa_run(cfg, "explorar", cfg.perfis, tmp_path))["canal"] == explorar
+    # --navegador sobrepõe o qa.config.yaml só nesta execução
+    from qa_engine.cli import montar_parser
+    a = montar_parser().parse_args(["explorar", "home", "--navegador", "headless"])
+    assert a.navegador == "headless"

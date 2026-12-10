@@ -14,6 +14,23 @@ class ErroConfig(Exception):
     pass
 
 
+# navegador.canal / QA_CANAL / --navegador
+#   auto      o explorador usa o Chromium completo se estiver instalado, senão o headless shell (padrão)
+#   chromium  Chromium completo (o mesmo do --headed), em modo sem janela
+#   headless  Chromium headless shell (o padrão do Playwright: mais leve e rápido)
+#   chrome / msedge   navegador instalado no PC (não precisa de download)
+NAVEGADORES = ("auto", "chromium", "headless", "chrome", "msedge")
+
+
+def validar_canal(valor: str) -> str:
+    v = (valor or "").strip().lower()
+    if not v:
+        return "auto"
+    if v not in NAVEGADORES and not v.startswith(("chrome-", "msedge-")):
+        raise ErroConfig(f"navegador '{valor}' inválido: use {', '.join(NAVEGADORES)}")
+    return v
+
+
 @dataclass
 class Perfil:
     nome: str
@@ -145,7 +162,7 @@ def carregar(raiz: Path | None = None) -> Config:
         pasta_testes=bruto.get("pasta_testes", "testes"),
         saida=bruto.get("saida", "saida"),
         sessao_validade_horas=float(bruto.get("sessao_validade_horas", 8)),
-        canal=os.environ.get("QA_CANAL", nav.get("canal", "") or ""),
+        canal=validar_canal(os.environ.get("QA_CANAL") or nav.get("canal", "") or ""),
         video=evid.get("video", "webm"),
         pasta_manual=evid.get("pasta_manual", "evidencias-manuais"),
         ado=bruto.get("ado") or {},

@@ -1,6 +1,6 @@
 // qa-engine: config do Playwright só para o "qa explorar". Copiado por "qa setup"; não editar aqui.
 // Não depende do qa.playwright.config.ts do projeto: usa base_url, canal e sessões passados pelo comando qa.
-import { defineConfig } from '@playwright/test';
+import { chromium, defineConfig } from '@playwright/test';
 import * as fs from 'fs';
 import * as path from 'path';
 
@@ -16,6 +16,24 @@ const opcoes = JSON.parse(process.env.QA_EXPLORAR ?? '{}') as { limite_s?: numbe
 
 const saida = run.saida ?? path.join(process.cwd(), 'saida', '_explorar');
 const authDir = run.auth_dir ?? path.join(process.cwd(), '.auth');
+
+// Sem canal: usa o Chromium completo se ele estiver instalado; senão, o padrão do Playwright (headless shell).
+// Assim funciona com qualquer um dos dois que o PC tiver.
+function canalPadrao(): string | undefined {
+  try {
+    return fs.existsSync(chromium.executablePath()) ? 'chromium' : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+// navegador: auto (padrão) | chromium | headless | chrome | msedge (qa.config.yaml navegador.canal, QA_CANAL ou --navegador)
+function canal(): string | undefined {
+  const c = (run.canal || 'auto').toLowerCase();
+  if (c === 'auto') return canalPadrao();
+  if (c === 'headless') return undefined;
+  return c;
+}
 
 function sessaoDe(p: PerfilRun) {
   if (opcoes.sem_sessao) return {};
@@ -34,8 +52,7 @@ export default defineConfig({
   reporter: [['json', { outputFile: path.join(saida, 'relatorio.json') }], ['line']],
   use: {
     baseURL: run.base_url,
-    // sem canal: o Chromium completo em modo sem janela (o "qa setup" instala ele; o headless shell nem sempre)
-    channel: run.canal || 'chromium',
+    channel: canal(),
     viewport: { width: 1366, height: 768 },
     locale: 'pt-BR',
     timezoneId: 'America/Sao_Paulo',

@@ -165,6 +165,7 @@ def rodar(raiz: Path, instalar: bool = True) -> int:
             elif instalar:
                 _cmd(*pw, "install", "ffmpeg", cwd=raiz)  # gravação de vídeo
                 c4, _ = _cmd(*pw, "install", "chromium", cwd=raiz)
+                _cmd(*pw, "install", "chromium-headless-shell", cwd=raiz)  # as duas opções do --navegador
                 print(f"  {'OK' if c4 == 0 else 'AVISO'} navegador chromium"
                       f"{'' if c4 == 0 else ' não instalado (use navegador.canal: chrome ou msedge no qa.config.yaml)'}")
         else:
