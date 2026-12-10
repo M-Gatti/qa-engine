@@ -106,7 +106,13 @@ def cmd_executar(a) -> int:
         if not resumo.casos:
             return 1
     if not resumo.casos:
-        print(f"nenhum teste rodou (filtro ou pasta vazia). Veja: {ex._rel(cfg, log)}")
+        filtro = ex.filtro_pbi(cfg, a.pbi)
+        com_regra = [p.nome for p in perfis if filtro.get(p.nome) or filtro.get("ignorar")]
+        if com_regra:
+            print(f"nenhum teste rodou: o {ex.ARQUIVO_FILTRO} da PBI tira todos os casos que existem para "
+                  f"{', '.join(com_regra)} (a pasta só tem casos de outros perfis?). Veja: {ex._rel(cfg, log)}")
+        else:
+            print(f"nenhum teste rodou (filtro ou pasta vazia). Veja: {ex._rel(cfg, log)}")
         return 1
     status = "APROVADO" if resumo.aprovado else "REPROVADO"
     if sem_rel:

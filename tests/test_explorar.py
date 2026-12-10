@@ -294,3 +294,12 @@ def test_sessao_com_validade_em_segundos(tmp_path):
     assert ex.sessao_valida(cfg, "aluno")
     (tmp_path / ".auth/aluno.json").write_text(json.dumps({"qa_expira_em": int(_t.time()) - 10}), encoding="utf-8")
     assert not ex.sessao_valida(cfg, "aluno")
+
+
+def test_erro_do_log(tmp_path):
+    log = tmp_path / "explorar.log"
+    log.write_text("$ node cli.js test\nError: browserType.launch: Executable doesn't exist at C:\\x\\chrome.exe\n", encoding="utf-8")
+    assert "qa setup" in xp.erro_do_log(log)
+    log.write_text("$ a\nError: velho\n$ b\nTypeError: x is not iterable para fulano@exemplo-falso.test\n", encoding="utf-8")
+    assert xp.erro_do_log(log) == "TypeError: x is not iterable para <email>"
+    assert "não gravou" in xp.erro_do_log(tmp_path / "nao-existe.log")
