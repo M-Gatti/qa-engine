@@ -257,6 +257,31 @@
         "clear": true,
         "focus": false
       }
+    },
+    {
+      "label": "QA: explorar tela",
+      "detail": "mapa da tela (elementos, links, APIs) e coleção do Postman",
+      "type": "process",
+      "command": "${workspaceFolder}/.venv/bin/qa",
+      "windows": {
+        "command": "${workspaceFolder}\\.venv\\Scripts\\qa.exe"
+      },
+      "args": [
+        "explorar",
+        "${input:tela}",
+        "--perfil",
+        "${input:perfil}"
+      ],
+      "options": {
+        "cwd": "${workspaceFolder}"
+      },
+      "problemMatcher": [],
+      "presentation": {
+        "reveal": "always",
+        "panel": "dedicated",
+        "clear": true,
+        "focus": false
+      }
     }
   ],
   "inputs": [
@@ -274,6 +299,16 @@
       "id": "hash",
       "type": "promptString",
       "description": "Hash aprovado (saída do qa plano)"
+    },
+    {
+      "id": "tela",
+      "type": "promptString",
+      "description": "Tela (explorar.telas no qa.config.yaml)"
+    },
+    {
+      "id": "perfil",
+      "type": "promptString",
+      "description": "Perfil (nome no qa.config.yaml)"
     }
   ]
 }
