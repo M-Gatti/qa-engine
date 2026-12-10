@@ -236,14 +236,16 @@ def cmd_perfis(a) -> int:
             faltando += not ok
             partes.append(f"conta {conta} ({'definida' if ok else 'FALTA no .env'})")
         else:
-            partes.append("sem conta própria")
+            partes.append("conta pelo login do projeto" if cfg.login.get("comando") else "sem conta")
         if p.sessao != p.nome:
             partes.append(f"sessão de {p.sessao}")
         idade = ex.idade_sessao_h(cfg, p.sessao)
         if idade is None:
             partes.append("sem sessão")
         else:
-            partes.append(f"sessão {'ok' if ex.sessao_valida(cfg, p.sessao) else 'vencida'} ({idade:.1f}h)")
+            exp = ex._expira_em(cfg, p.sessao)
+            fonte = "validade gravada pelo login" if exp else f"limite de {cfg.sessao_validade_horas:g}h"
+            partes.append(f"sessão {'ok' if ex.sessao_valida(cfg, p.sessao) else 'vencida'} ({idade:.1f}h, {fonte})")
         if p.nota:
             partes.append(f"nota: {p.nota}")
         print(f"  {p.nome:<20} " + " · ".join(partes))

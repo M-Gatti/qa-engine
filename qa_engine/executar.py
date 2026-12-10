@@ -149,13 +149,38 @@ def idade_sessao_h(cfg: Config, sessao: str) -> float | None:
     return (time.time() - arq.stat().st_mtime) / 3600
 
 
+def normalizar_expira(valor) -> float | None:
+    """Validade em epoch ms. Aceita ms, segundos (exp de JWT/MSAL) e data ISO; o resto é ignorado."""
+    if valor in (None, "", 0):
+        return None
+    if isinstance(valor, str):
+        return _de_texto(valor)
+    try:
+        v = float(valor)
+    except (TypeError, ValueError):
+        return None
+    return v * 1000 if v < 1e11 else v  # abaixo de 1e11 é segundo (1e11 ms = 1973)
+
+
+def _de_texto(valor: str) -> float | None:
+    t = valor.strip()
+    try:
+        return normalizar_expira(float(t))
+    except ValueError:
+        pass
+    try:
+        return datetime.fromisoformat(t.replace("Z", "+00:00")).timestamp() * 1000
+    except ValueError:
+        return None
+
+
 def _expira_em(cfg: Config, sessao: str) -> float | None:
     """Validade gravada pelo login (salvarSessao com expiraEm), em epoch ms."""
     try:
         valor = json.loads(arquivo_sessao(cfg, sessao).read_text(encoding="utf-8")).get("qa_expira_em")
-        return float(valor) if valor else None
     except (OSError, ValueError, AttributeError):
         return None
+    return normalizar_expira(valor)
 
 
 def sessao_valida(cfg: Config, sessao: str) -> bool:
@@ -231,6 +256,8 @@ def login(cfg: Config, perfis: list[Perfil], forcar: bool = False, headed: bool 
         falhou |= not ok
     if falhou:
         linhas.append(f"  log: {_rel(cfg, log)}")
+        if not headed:
+            linhas.append("  dica: login com MFA, tour ou tela que só passa com o navegador aberto: rode de novo com --headed")
     return (1 if falhou else 0), linhas
 
 
