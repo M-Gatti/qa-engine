@@ -35,7 +35,7 @@ export function arquivoSessao(perfil: string): string {
 }
 
 /** Salva cookies, localStorage e o sessionStorage da origem atual da página.
- *  expiraEm (epoch ms, opcional): validade real da sessão; o qa login usa no lugar da idade do arquivo. */
+ *  expiraEm (opcional): validade real da sessão, em epoch ms ou segundos (exp do token); o qa login usa no lugar da idade do arquivo. */
 export async function salvarSessao(page: Page, perfil: string, expiraEm?: number): Promise<string> {
   const arquivo = arquivoSessao(perfil);
   fs.mkdirSync(path.dirname(arquivo), { recursive: true });
