@@ -345,7 +345,7 @@ def cmd_explorar(a) -> int:
     perfis = cfg.escolher_perfis(a.perfil) if a.perfil else cfg.perfis[:1]
     fechar = [x.strip() for x in a.fechar.split(",") if x.strip()] if a.fechar else None
     op = xp.opcoes(cfg, a.tela, rota=a.rota, fechar=fechar, visitar_links=a.visitar_links,
-                   com_valores=a.com_valores, sem_sessao=a.sem_sessao)
+                   com_valores=a.com_valores, sem_sessao=a.sem_sessao, simular=a.simular)
     codigo, linhas = xp.explorar(cfg, a.tela, perfis, op, headed=a.headed)
     print("\n".join(linhas))
     return codigo
@@ -432,6 +432,8 @@ def montar_parser() -> argparse.ArgumentParser:
     s.add_argument("--visitar-links", action="store_true", help="abre cada link interno (só navegação) e registra o status")
     s.add_argument("--com-valores", action="store_true", help="guarda exemplos de valores das APIs (mascarados)")
     s.add_argument("--sem-sessao", action="store_true", help="explora sem login (tela pública)")
+    s.add_argument("--simular", action="append", metavar="'MÉTODO url=500'",
+                   help="falha forçada só no navegador: \"GET profiles/inventory=500\" ou \"GET x=remover:campo1,campo2\" (repetível)")
     s.add_argument("--headed", action="store_true", help="mostra o navegador")
     s.add_argument("--navegador", choices=["auto", "chromium", "headless", "chrome", "msedge"], help="navegador: auto, chromium (completo), headless (shell leve), chrome ou msedge (sobrepõe navegador.canal)")
     s.set_defaults(f=cmd_explorar)

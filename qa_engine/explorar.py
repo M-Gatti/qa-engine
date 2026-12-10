@@ -22,8 +22,26 @@ INDICE = "MAPA.md"
 
 # ---------------------------------------------------------------- opções
 
+def ler_simulacao(texto: str) -> dict:
+    """"GET profiles/inventory=500" ou "GET profiles/inventory=remover:label,name" (método opcional)."""
+    if "=" not in texto:
+        raise ErroConfig(f"--simular '{texto}': use \"MÉTODO trecho-da-url=500\" ou \"MÉTODO trecho=remover:campo1,campo2\"")
+    alvo, acao = texto.rsplit("=", 1)
+    partes = alvo.strip().split(None, 1)
+    metodo, contem = (partes[0].upper(), partes[1]) if len(partes) == 2 else ("*", partes[0] if partes else "")
+    if not contem.strip() or contem.strip().upper() in ("GET", "POST", "PUT", "PATCH", "DELETE", "HEAD", "OPTIONS"):
+        raise ErroConfig(f"--simular '{texto}': falta o trecho da URL")
+    acao = acao.strip()
+    if acao.isdigit() and 100 <= int(acao) <= 599:
+        return {"metodo": metodo, "contem": contem.strip(), "status": int(acao)}
+    if acao.lower().startswith("remover:") and acao[8:].strip():
+        return {"metodo": metodo, "contem": contem.strip(), "remover": [c.strip() for c in acao[8:].split(",") if c.strip()]}
+    raise ErroConfig(f"--simular '{texto}': depois do = vem um status (500) ou remover:campo1,campo2")
+
+
 def opcoes(cfg: Config, tela: str, rota: str | None = None, fechar: list[str] | None = None,
-           visitar_links: bool = False, com_valores: bool = False, sem_sessao: bool = False) -> dict:
+           visitar_links: bool = False, com_valores: bool = False, sem_sessao: bool = False,
+           simular: list[str] | None = None) -> dict:
     exp = cfg.explorar or {}
     telas = exp.get("telas") or {}
     if tela and not all(c.isalnum() or c in "-_" for c in tela):
@@ -51,6 +69,7 @@ def opcoes(cfg: Config, tela: str, rota: str | None = None, fechar: list[str] | 
         "max_elementos": int(exp.get("max_elementos", 400)),
         "max_links": int(exp.get("max_links", 30)),
         "espera_sobreposicao_ms": int(exp.get("espera_sobreposicao_ms", 4000)),
+        "simular": [ler_simulacao(s) for s in (simular or [])],
     }
 
 
@@ -135,6 +154,9 @@ def processar(bruto: dict, cfg: Config) -> dict:
     if sem_nome:
         achados.append(f"{len(sem_nome)} elemento(s) sem nome acessível ({', '.join(sorted({e['papel'] for e in sem_nome}))})")
     est = bruto.get("estrutura") or {}
+    for s in bruto.get("simulacoes", []):
+        if not s.get("vezes"):
+            achados.append(f"simulação {s['metodo']} {s['contem']} não casou com nenhuma requisição (confira o trecho da URL)")
     if est.get("imagens_sem_alt"):
         achados.append(f"{est['imagens_sem_alt']} imagem(ns) visível(is) sem alt")
     ambiguos = [e for e in els if not e.get("unico")]
@@ -156,6 +178,7 @@ def processar(bruto: dict, cfg: Config) -> dict:
         "quando": bruto.get("quando"), "duracao_s": bruto.get("duracao_s"), "rota": bruto.get("rota"),
         "titulo": bruto.get("titulo"), "url_final": bruto.get("url_final"),
         "sobreposicoes_fechadas": bruto.get("sobreposicoes_fechadas", []), "rolagem": bruto.get("rolagem") or {},
+        "simulacoes": bruto.get("simulacoes", []),
         "estrutura": est, "estados": bruto.get("estados", []), "elementos": els, "links": links,
         "endpoints": eps_saida, "erros": erros, "achados": achados, "avisos": bruto.get("avisos", []),
         "opcoes": bruto.get("opcoes", {}), "resumo": resumo, "_endpoints": eps, "_chamadas": bruto.get("chamadas", []),
@@ -187,6 +210,15 @@ def mapa_md(m: dict) -> str:
     rg = m["rolagem"]
     if rg:
         L.append(f"Rolagem: {rg.get('modo')}, {rg.get('trechos')} trecho(s), altura {rg.get('altura')}px")
+    if m.get("simulacoes"):
+        L += ["", "## Falha simulada (só neste navegador; o servidor não foi tocado)"]
+        for s in m["simulacoes"]:
+            acao = f"respondeu {s['status']}" if s.get("status") else f"respondeu sem os campos {', '.join(s.get('remover', []))}"
+            L.append(f"- {s['metodo']} …{s['contem']}… {acao}: {s.get('vezes', 0)} vez(es)")
+        L.append("- Como a tela reagiu: veja \"Mensagens na tela\", os prints e o aria.yml (texto de tudo que está visível).")
+    alertas = (m["estrutura"] or {}).get("alertas") or []
+    if alertas:
+        L += ["", "## Mensagens na tela (avisos e status visíveis)", *[f"- \"{a}\"" for a in alertas]]
     if m["achados"]:
         L += ["", "## Achados", *[f"- {a}" for a in m["achados"]]]
     est = m["estrutura"]
@@ -353,6 +385,11 @@ def _resumo_terminal(p: str, m: dict) -> str:
         partes.append(f"{r['erros_console'] + r['excecoes']} erro(s) no console")
     if m["sobreposicoes_fechadas"]:
         partes.append("fechou " + ", ".join(f"\"{f['nome']}\"" for f in m["sobreposicoes_fechadas"]))
+    for s in m.get("simulacoes", []):
+        partes.append(f"simulou {s['contem']} ({s.get('vezes', 0)}x)")
+    alertas = (m["estrutura"] or {}).get("alertas") or []
+    if alertas:
+        partes.append(f"mensagem: \"{alertas[0][:60]}\"")
     estados_ok = [s["nome"] for s in m["estados"] if s["nome"] not in ("inicial", "sobreposição") and not s.get("aviso")]
     if estados_ok:
         partes.append(f"estados: {', '.join(estados_ok)}")
@@ -396,7 +433,7 @@ def explorar(cfg: Config, tela: str, perfis: list[Perfil], op: dict, headed: boo
             cod, ls = ex.login(cfg, vencidas, headed=headed)
             if cod != 0:
                 return 1, linhas + ls
-    raiz_tela = pasta_tela(cfg, tela)
+    raiz_tela = pasta_tela(cfg, tela + ("-simulado" if op.get("simular") else ""))  # não mistura com o mapa normal
     raiz_tela.mkdir(parents=True, exist_ok=True)
     anterior = (raiz_tela / PONTEIRO).read_text(encoding="utf-8").strip() if (raiz_tela / PONTEIRO).exists() else None
     if anterior and not (raiz_tela / anterior).is_dir():

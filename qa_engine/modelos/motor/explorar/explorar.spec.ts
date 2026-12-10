@@ -22,11 +22,13 @@ type Opcoes = {
   max_elementos: number;
   max_links: number;
   espera_sobreposicao_ms: number;
+  /** Falha forçada só neste navegador (o servidor não é tocado): status fixo ou resposta sem alguns campos. */
+  simular: { metodo: string; contem: string; status?: number; remover?: string[] }[];
 };
 
 const op: Opcoes = {
   tela: 'tela', rota: '/', fechar: [], estados: [], visitar_links: false, com_valores: false, sem_sessao: false,
-  max_rolagens: 40, max_elementos: 400, max_links: 30, espera_sobreposicao_ms: 4000,
+  max_rolagens: 40, max_elementos: 400, max_links: 30, espera_sobreposicao_ms: 4000, simular: [],
   ...JSON.parse(process.env.QA_EXPLORAR ?? '{}'),
 };
 const run = JSON.parse(process.env.QA_RUN ?? '{}') as { saida?: string; base_url?: string };
@@ -125,7 +127,7 @@ type Elemento = {
   visivel: boolean; desabilitado: boolean; sem_papel?: boolean; dentro_dialogo?: string; y: number; css: string;
   locator?: string; unico?: boolean; ocorrencias?: number; estados: string[];
 };
-type Estrutura = { titulos: { nivel: number; texto: string }[]; regioes: { tipo: string; nome: string }[]; imagens_sem_alt: number; dialogos: string[] };
+type Estrutura = { titulos: { nivel: number; texto: string }[]; regioes: { tipo: string; nome: string }[]; imagens_sem_alt: number; dialogos: string[]; alertas: string[] };
 
 /** Roda dentro da página: marca elementos novos e devolve os dados deles + a estrutura da tela. */
 function coletarNaPagina(arg: { marca: string; inicio: number }) {
@@ -281,6 +283,9 @@ function coletarNaPagina(arg: { marca: string; inicio: number }) {
       tipo: c.getAttribute('role') || c.tagName.toLowerCase(), nome: rotuloRegiao(c),
     })),
     imagens_sem_alt: [...document.querySelectorAll('img:not([alt])')].filter(visivel).length,
+    // mensagens de status/erro visíveis (toast, aviso, "indisponível"): é o que a simulação de falha quer ver
+    alertas: [...document.querySelectorAll('[role=alert],[role=status],[aria-live=assertive],[aria-live=polite],output')]
+      .filter(visivel).map((a) => limpa((a as HTMLElement).innerText, 200)).filter(Boolean),
     dialogos: [...document.querySelectorAll('[role=dialog],[role=alertdialog],[aria-modal=true],dialog[open]')].filter(visivel)
       .map((d) => rotuloRegiao(d) || 'diálogo'),
   };
@@ -328,7 +333,7 @@ async function escolherLocator(page: Page, e: Elemento) {
   e.ocorrencias = ambiguo?.n ?? 0;
 }
 
-let estrutura: Estrutura = { titulos: [], regioes: [], imagens_sem_alt: 0, dialogos: [] };
+let estrutura: Estrutura = { titulos: [], regioes: [], imagens_sem_alt: 0, dialogos: [], alertas: [] };
 const avisos: string[] = [];
 
 /** Junta os elementos da tela no estado atual; resolve o locator dos novos. Devolve os ids vistos agora. */
@@ -379,6 +384,7 @@ function mesclarEstrutura(a: Estrutura, b: Estrutura): Estrutura {
     regioes: uniq([...a.regioes, ...b.regioes.map((r) => ({ ...r, nome: mascarar(r.nome) }))]),
     imagens_sem_alt: Math.max(a.imagens_sem_alt, b.imagens_sem_alt),
     dialogos: [...new Set([...a.dialogos, ...b.dialogos])],
+    alertas: [...new Set([...a.alertas, ...b.alertas.map((t) => mascarar(t))])].slice(0, 30),
   };
 }
 
@@ -584,6 +590,42 @@ async function visitarLinks(page: Page): Promise<LinkVisitado[]> {
   return res;
 }
 
+// ---------------------------------------------------------------- simulação de falha
+
+const simulacoes = op.simular.map((s) => ({ ...s, vezes: 0 }));
+
+function removerChaves(v: unknown, chaves: string[]): void {
+  if (Array.isArray(v)) { v.forEach((x) => removerChaves(x, chaves)); return; }
+  if (v && typeof v === 'object') {
+    for (const k of Object.keys(v as object)) {
+      if (chaves.includes(k)) delete (v as Record<string, unknown>)[k];
+      else removerChaves((v as Record<string, unknown>)[k], chaves);
+    }
+  }
+}
+
+async function simular(page: Page) {
+  if (!simulacoes.length) return;
+  await page.route('**/*', async (route) => {
+    const req = route.request();
+    const s = simulacoes.find((x) => (x.metodo === '*' || x.metodo === req.method()) && req.url().includes(x.contem));
+    if (!s) return route.fallback();
+    s.vezes++;
+    if (s.status) {
+      return route.fulfill({ status: s.status, contentType: 'application/json',
+        body: JSON.stringify({ erro: 'falha simulada pelo qa explorar' }) });
+    }
+    const resp = await route.fetch();
+    try {
+      const json = await resp.json();
+      removerChaves(json, s.remover ?? []);
+      return route.fulfill({ response: resp, json });
+    } catch {
+      return route.fulfill({ response: resp });
+    }
+  });
+}
+
 // ---------------------------------------------------------------- execução
 
 test('explorar', async ({ page, context }, info) => {
@@ -600,6 +642,7 @@ test('explorar', async ({ page, context }, info) => {
     }
   }
   ouvir(page);
+  await simular(page);
   let tituloTela = '';
   let urlTela = '';
   const gravar = async (extra: Record<string, unknown>) => {
@@ -608,7 +651,7 @@ test('explorar', async ({ page, context }, info) => {
       versao: 1, tela: op.tela, perfil, rota: op.rota, quando: new Date().toISOString(), duracao_s: Math.round((Date.now() - t0) / 1000),
       titulo: tituloTela, url_final: urlTela || limparUrl(page.url()),
       opcoes: { fechar: op.fechar, estados: op.estados.map((e) => e.nome), visitar_links: op.visitar_links, com_valores: op.com_valores },
-      sobreposicoes_fechadas: fechados, estrutura, elementos: [...elementos.values()], estados, chamadas, erros,
+      sobreposicoes_fechadas: fechados, simulacoes, estrutura, elementos: [...elementos.values()], estados, chamadas, erros,
       navegacoes: navegacoes.slice(0, 50), avisos, ...extra,
     };
     fs.writeFileSync(path.join(SAIDA, 'bruto.json'), JSON.stringify(dados, null, 1), 'utf-8');
