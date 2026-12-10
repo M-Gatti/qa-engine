@@ -270,3 +270,27 @@ def test_explorar_ponta_a_ponta(tmp_path):
         assert cod == 1 and "saiu do site: localhost" in out, out
     finally:
         site.shutdown()
+
+
+# ---------------------------------------------------------------- validade da sessão (0.6.1)
+
+def test_normalizar_expira():
+    import time as _t
+    from qa_engine.executar import normalizar_expira
+    agora_s = _t.time()
+    assert normalizar_expira(agora_s + 3600) == pytest.approx((agora_s + 3600) * 1000)   # segundos (exp de JWT)
+    assert normalizar_expira((agora_s + 3600) * 1000) == pytest.approx((agora_s + 3600) * 1000)  # ms
+    assert normalizar_expira(str(int(agora_s + 60))) == pytest.approx(int(agora_s + 60) * 1000)
+    assert normalizar_expira("2030-01-01T00:00:00Z") == pytest.approx(1893456000000)
+    assert normalizar_expira(None) is None and normalizar_expira("lixo") is None and normalizar_expira(0) is None
+
+
+def test_sessao_com_validade_em_segundos(tmp_path):
+    import time as _t
+    from qa_engine import executar as ex
+    cfg = _cfg(tmp_path)
+    (tmp_path / ".auth").mkdir()
+    (tmp_path / ".auth/aluno.json").write_text(json.dumps({"qa_expira_em": int(_t.time()) + 3600}), encoding="utf-8")
+    assert ex.sessao_valida(cfg, "aluno")
+    (tmp_path / ".auth/aluno.json").write_text(json.dumps({"qa_expira_em": int(_t.time()) - 10}), encoding="utf-8")
+    assert not ex.sessao_valida(cfg, "aluno")
