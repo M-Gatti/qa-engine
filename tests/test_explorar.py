@@ -340,7 +340,7 @@ def test_navegador(tmp_path, monkeypatch):
 
 
 def test_app_terceiro_e_cancelada():
-    assert pm.dominio_base("dev.app.pucpr.br") == "pucpr.br" and pm.dominio_base("api.empresa.com.br") == "empresa.com.br"
+    assert pm.dominio_base("dev.app.faculdade.br") == "faculdade.br" and pm.dominio_base("api.empresa.com.br") == "empresa.com.br"
     assert pm.dominio_base("browser-intake-datadoghq.com") == "browser-intake-datadoghq.com"
     base = "https://dev.app.exemplo.edu.br"
     assert pm.do_app("https://api.nonprod.exemplo.edu.br", base)
