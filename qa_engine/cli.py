@@ -364,6 +364,7 @@ def montar_parser() -> argparse.ArgumentParser:
     s.add_argument("--perfil", help="perfis separados por vírgula (padrão: todos)")
     s.add_argument("--forcar", action="store_true", help="refaz mesmo com sessão válida")
     s.add_argument("--headed", action="store_true", help="mostra o navegador (MFA)")
+    s.add_argument("--navegador", choices=["auto", "chromium", "headless", "chrome", "msedge"], help="navegador: auto, chromium (completo), headless (shell leve), chrome ou msedge (sobrepõe navegador.canal)")
     s.set_defaults(f=cmd_login)
 
     s = sub.add_parser("novo", help="cria testes/<pbi>/ com o modelo")
@@ -376,6 +377,7 @@ def montar_parser() -> argparse.ArgumentParser:
     s.add_argument("--perfil")
     s.add_argument("--grep", help="só testes cujo título casa com o texto")
     s.add_argument("--headed", action="store_true")
+    s.add_argument("--navegador", choices=["auto", "chromium", "headless", "chrome", "msedge"], help="navegador: auto, chromium (completo), headless (shell leve), chrome ou msedge (sobrepõe navegador.canal)")
     s.set_defaults(f=cmd_executar)
 
     s = sub.add_parser("rodar", help="executar + evidencias em sequência")
@@ -385,6 +387,7 @@ def montar_parser() -> argparse.ArgumentParser:
     s.add_argument("--headed", action="store_true")
     s.add_argument("--mesmo-reprovado", action="store_true", help="gera evidência mesmo com falha")
     s.add_argument("--com-massa", action="store_true", help="roda o massa.comando do projeto antes")
+    s.add_argument("--navegador", choices=["auto", "chromium", "headless", "chrome", "msedge"], help="navegador: auto, chromium (completo), headless (shell leve), chrome ou msedge (sobrepõe navegador.canal)")
     s.set_defaults(f=cmd_rodar)
 
     s = sub.add_parser("evidencias", help="vídeos por perfil + manuais + PDF de resumo")
@@ -430,6 +433,7 @@ def montar_parser() -> argparse.ArgumentParser:
     s.add_argument("--com-valores", action="store_true", help="guarda exemplos de valores das APIs (mascarados)")
     s.add_argument("--sem-sessao", action="store_true", help="explora sem login (tela pública)")
     s.add_argument("--headed", action="store_true", help="mostra o navegador")
+    s.add_argument("--navegador", choices=["auto", "chromium", "headless", "chrome", "msedge"], help="navegador: auto, chromium (completo), headless (shell leve), chrome ou msedge (sobrepõe navegador.canal)")
     s.set_defaults(f=cmd_explorar)
 
     s = sub.add_parser("perfis", help="perfis, contas (só nomes) e sessões")
@@ -444,6 +448,9 @@ def montar_parser() -> argparse.ArgumentParser:
 def main(argv: list[str] | None = None) -> int:
     _saida_para_utf8()
     args = montar_parser().parse_args(argv)
+    if getattr(args, "navegador", None):
+        import os
+        os.environ["QA_CANAL"] = args.navegador  # vale para esta execução; sobrepõe navegador.canal
     try:
         return args.f(args)
     except (ErroConfig, ErroTrava) as e:
