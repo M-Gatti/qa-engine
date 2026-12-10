@@ -46,7 +46,7 @@ _SLD_GENERICO = {"com", "org", "net", "gov", "edu", "ac", "co", "mil", "nom", "a
 
 
 def dominio_base(host: str) -> str:
-    """pucpr.br de dev.app.pucpr.br; empresa.com.br de api.empresa.com.br; exemplo.com de x.exemplo.com."""
+    """faculdade.br de dev.app.faculdade.br; empresa.com.br de api.empresa.com.br; exemplo.com de x.exemplo.com."""
     partes = [p for p in host.split(":")[0].lower().split(".") if p]
     if len(partes) <= 2 or partes[-1].isdigit():
         return ".".join(partes)
