@@ -10,6 +10,7 @@ Motor de QA com um comando por etapa. Ele roda os testes, gera a evidência e an
 
 ```
 qa perfis           perfis, contas (só o nome da variável) e sessões; nunca mostra valor
+qa explorar <tela>  mapa da tela: elementos com locator conferido, links, estados, APIs, erros e coleção do Postman
 qa login            sessão por perfil (cookies + localStorage + sessionStorage), reaproveitada por 8h
 qa novo <pbi>       cria testes/<pbi>/ com o modelo
 qa rodar <pbi>      executar + evidências
@@ -28,7 +29,7 @@ qa setup            confere o ambiente e copia os modelos para o projeto
 
 Código de saída: `0` ok, `1` falha de teste ou de etapa, `2` trava ou configuração. Detalhe sempre em arquivo, em `saida/<pbi>/`.
 
-Specs: `0015`, `0016`, `0017` e `0023` (repositório pessoal de specs). Versão 0.5.
+Specs: `0015`, `0016`, `0017`, `0023` e `0024` (repositório pessoal de specs). Versão 0.6.
 
 No Windows, o Playwright é chamado pelo Node (`node_modules/@playwright/test/cli.js`), sem `npx` nem `cmd.exe`, para que filtros como `--grep-invert "A|B"` cheguem inteiros.
 
@@ -77,6 +78,40 @@ Cada versão nova (pyproject.toml) com os testes verdes no `main` vira uma relea
 O passo a passo de toda PBI, com quem faz cada etapa (você, script, Cursor ou Claude) e o custo de cada uma,
 está em [docs/fluxo-pbi.md](docs/fluxo-pbi.md). As regras que o Cursor segue em todo chat ficam em
 `.cursor/rules/qa-motor.mdc`, que o `qa setup` atualiza a cada versão.
+
+## Mapa de tela (qa explorar)
+
+Antes de escrever casos e testes de uma tela, o `qa explorar` levanta o que ela tem, sem IA e sem adivinhar seletor:
+
+```
+qa explorar home --perfil aluno,docente --visitar-links
+```
+
+- abre a rota com a sessão de cada perfil (renova se venceu; se cair fora do site, para com "saiu do site");
+- fecha tour/onboarding pelos nomes em `explorar.fechar` e registra a sobreposição como estado;
+- rola até o fim (página ou contêiner com rolagem própria), com print por trecho, e pega o que carrega tarde;
+- lista os elementos interativos por seção com um **locator conferido no navegador** (test id → papel+nome →
+  rótulo → placeholder → texto → css), marcado único ou ambíguo, e o snapshot de acessibilidade (`aria.yml`);
+- abre os estados declarados (ex.: o tour pelo banner) e, com `--visitar-links`, cada link interno só por
+  navegação (nunca "sair"/"logout", nunca clica em botão nem envia formulário);
+- grava as chamadas de API (método, caminho, status, tempo, forma da resposta) e gera
+  `api/colecao.postman.json` + `api/ambiente.postman.json`, com um teste por requisição;
+- aponta achados: API com erro, erro no console, link quebrado, clicável sem papel, imagem sem alt.
+
+Saída em `mapa/<tela>/`: `MAPA.md` (resumo por perfil, diferenças entre perfis, mudanças desde a última
+execução) e uma pasta por execução (ficam as 5 últimas). Credencial e dado pessoal saem antes de gravar
+(no navegador e de novo em Python): cabeçalho e parâmetro sensível viram variável (`{{token}}`), e com
+`--com-valores` os exemplos saem mascarados. O Cursor lê só o `MAPA.md` (prompt `6-mapa-para-testes.md`).
+
+```yaml
+explorar:
+  fechar: [Pular]
+  telas:
+    home:
+      rota: /
+      estados:
+        - {nome: tour, clicar: Conhecer o portal}
+```
 
 ## Testes de uma PBI
 

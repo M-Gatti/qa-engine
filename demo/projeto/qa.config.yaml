@@ -24,3 +24,15 @@ ado:
   tipo_task: Task
   prefixo_titulo: "[QA]"
   limite_anexo_mb: 60
+explorar:                     # qa explorar <tela>: mapa da tela por perfil
+  pasta: mapa
+  fechar: [Pular]             # tour de primeiro acesso: fecha antes de mapear (e registra como estado)
+  manter: 5
+  telas:
+    home:
+      rota: /home.html
+      estados:
+        - nome: tour
+          clicar: Conhecer o portal
+    fora:
+      rota: /vai-pra-fora.html

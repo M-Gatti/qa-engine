@@ -47,6 +47,7 @@ class Config:
     limite_execucao_s: float = 1800  # por perfil
     login: dict = field(default_factory=dict)  # {comando, env, renovar_env} para login próprio do projeto
     massa: dict = field(default_factory=dict)  # {comando, env, limite_s}: gera a massa antes de executar
+    explorar: dict = field(default_factory=dict)  # {pasta, fechar, telas: {<tela>: {rota, estados}}}: qa explorar
 
     # caminhos
     @property
@@ -155,6 +156,7 @@ def carregar(raiz: Path | None = None) -> Config:
         limite_execucao_s=float(bruto.get("limite_execucao_s", 1800)),
         login=bruto.get("login") or {},
         massa=bruto.get("massa") or {},
+        explorar=bruto.get("explorar") or {},
     )
 
 
