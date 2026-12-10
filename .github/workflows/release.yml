@@ -49,8 +49,10 @@ jobs:
         if: steps.existe.outputs.sim == '0'
         env:
           GH_TOKEN: ${{ github.token }}
+          VERSAO: ${{ steps.v.outputs.versao }}
+          ALVO: ${{ github.event.workflow_run.head_sha || github.sha }}
         run: |
-          gh release create "v${{ steps.v.outputs.versao }}" dist/qa_engine-*.whl \
-            --target "${{ github.event.workflow_run.head_sha || github.sha }}" \
-            --title "qa-engine ${{ steps.v.outputs.versao }}" \
+          gh release create "v$VERSAO" dist/qa_engine-*.whl \
+            --target "$ALVO" \
+            --title "qa-engine $VERSAO" \
             --notes "Wheel para instalar com pip. A Central QA baixa esta release no botão Instalar / atualizar qa."
