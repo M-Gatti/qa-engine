@@ -34,6 +34,40 @@ def normalizar_caminho(caminho: str) -> str:
     return "/".join(partes) or "/"
 
 
+_CANCELADA = re.compile(r"ERR_ABORTED|NS_BINDING_ABORTED|cancel", re.I)
+
+
+def cancelada(c: dict) -> bool:
+    """Envio cortado pelo navegador (troca de página, beacon de telemetria): não é erro do servidor."""
+    return bool(_CANCELADA.search(c.get("falha") or ""))
+
+
+_SLD_GENERICO = {"com", "org", "net", "gov", "edu", "ac", "co", "mil", "nom", "art", "blog", "app"}
+
+
+def dominio_base(host: str) -> str:
+    """pucpr.br de dev.app.pucpr.br; empresa.com.br de api.empresa.com.br; exemplo.com de x.exemplo.com."""
+    partes = [p for p in host.split(":")[0].lower().split(".") if p]
+    if len(partes) <= 2 or partes[-1].isdigit():
+        return ".".join(partes)
+    if len(partes[-1]) == 2 and partes[-2] in _SLD_GENERICO:
+        return ".".join(partes[-3:])
+    return ".".join(partes[-2:])
+
+
+def do_app(host_url: str, base_url: str, hosts_app: list[str] | None = None) -> bool:
+    """API do app (mesmo domínio do base_url ou listada em explorar.hosts_app; aceita *.dominio) ou de terceiro."""
+    host = urlsplit(host_url).hostname or ""
+    base = urlsplit(base_url).hostname or ""
+    for padrao in hosts_app or []:
+        p = padrao.lower().strip()
+        if p.startswith("*.") and (host == p[2:] or host.endswith(p[1:])):
+            return True
+        if host == p:
+            return True
+    return bool(host) and dominio_base(host) == dominio_base(base)
+
+
 def endpoints(chamadas: list[dict]) -> list[dict]:
     """Agrupa as chamadas por método + host + caminho normalizado."""
     grupos: dict[tuple, dict] = {}
@@ -52,7 +86,7 @@ def endpoints(chamadas: list[dict]) -> list[dict]:
             g["ms"].append(c["ms"])
         if c.get("estado") and c["estado"] not in g["estados"]:
             g["estados"].append(c["estado"])
-        if c.get("falha"):
+        if c.get("falha") and not cancelada(c):
             g["falhas"].append(c["falha"])
         g["auth"].update(c.get("auth") or [])
         # exemplo preferido: o que teve resposta com forma
