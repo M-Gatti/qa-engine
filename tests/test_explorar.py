@@ -276,6 +276,23 @@ def test_explorar_ponta_a_ponta(tmp_path):
         assert cod == 0 and "mudanças em aluno desde" in out, out
         assert "## Mudanças desde" in (raiz / "MAPA.md").read_text(encoding="utf-8")
 
+        # falha simulada só no navegador: 500 vira mensagem na tela; campo removido vira "indisponível"
+        cod, out = qa(projeto, "explorar", "home", "--perfil", "aluno", "--simular", "GET /api/comunicados=500")
+        assert cod == 0 and re.search(r"simulou /api/comunicados \(\d+x\)", out) and "Comunicados indisponíveis" in out, out
+        sim = projeto / "mapa/home-simulado"
+        ms = json.loads((sim / (sim / "ultima.txt").read_text(encoding="utf-8").strip() / "aluno/mapa.json").read_text(encoding="utf-8"))
+        assert any("Comunicados indisponíveis" in a for a in ms["estrutura"]["alertas"])
+        assert "## Falha simulada" in (sim.glob("*/aluno/mapa.md").__next__()).read_text(encoding="utf-8")
+        cod, out = qa(projeto, "explorar", "home", "--perfil", "aluno", "--simular", "GET /api/comunicados=remover:titulo")
+        ms = json.loads((sim / (sim / "ultima.txt").read_text(encoding="utf-8").strip() / "aluno/mapa.json").read_text(encoding="utf-8"))
+        assert cod == 0 and any(e["nome"] == "Título indisponível" for e in ms["elementos"]), out
+        cod, out = qa(projeto, "explorar", "home", "--perfil", "aluno", "--simular", "GET /api/nada-disso=500")
+        assert "simulou /api/nada-disso (0x)" in out, out
+        ult = sim / (sim / "ultima.txt").read_text(encoding="utf-8").strip() / "aluno/mapa.md"
+        assert "não casou com nenhuma requisição" in ult.read_text(encoding="utf-8")
+        cod, out = qa(projeto, "explorar", "home", "--simular", "GET x=talvez")
+        assert cod == 2 and "remover:" in out, out
+
         # página que sai do site (login de outro host): falha clara, sem mapa
         cod, out = qa(projeto, "explorar", "fora", "--perfil", "aluno")
         assert cod == 1 and "saiu do site: localhost" in out, out
@@ -353,3 +370,12 @@ def test_app_terceiro_e_cancelada():
     por = {e["caminho"]: e for e in eps}
     assert not por["/api/v2/rum"]["com_erro"]   # cancelado pelo navegador com status: não é erro
     assert por["/"]["com_erro"]                 # falha de rede de verdade continua
+
+
+def test_ler_simulacao():
+    assert xp.ler_simulacao("GET profiles/inventory=500") == {"metodo": "GET", "contem": "profiles/inventory", "status": 500}
+    assert xp.ler_simulacao("patch profile/active=503")["metodo"] == "PATCH"
+    assert xp.ler_simulacao("profiles=remover:label, name") == {"metodo": "*", "contem": "profiles", "remover": ["label", "name"]}
+    for ruim in ("GET x", "GET =500", "GET x=999", "GET x=remover:"):
+        with pytest.raises(ErroConfig):
+            xp.ler_simulacao(ruim)

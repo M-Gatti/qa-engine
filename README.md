@@ -100,6 +100,11 @@ qa explorar home --perfil aluno,docente --visitar-links
 - separa as APIs do app (mesmo domínio do `base_url` ou `explorar.hosts_app`) das de terceiros (telemetria,
   login, CDN): terceiros ficam numa lista à parte, fora dos achados e da coleção; envio cancelado pelo navegador não é erro.
 
+Falha simulada: `--simular "GET profiles/inventory=500"` ou `--simular "GET x=remover:label,displayName"`
+(repetível) força a resposta só no navegador do explorador, sem tocar o servidor. O mapa sai em
+`mapa/<tela>-simulado/`, com a seção "Falha simulada" e as mensagens de aviso/erro visíveis na tela: é como
+descobrir o texto esperado de um caso de erro (CA de indisponibilidade) antes de escrever o teste.
+
 Navegador: `--navegador auto|chromium|headless|chrome|msedge` (ou `navegador.canal` no `qa.config.yaml`).
 `auto` usa o Chromium completo se ele estiver instalado, senão o headless shell; `headless` é o mais leve;
 `msedge` usa o Edge do Windows, sem download. Vale também para `qa login`, `qa executar` e `qa rodar`.
