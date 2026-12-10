@@ -268,6 +268,11 @@ def test_explorar_ponta_a_ponta(tmp_path):
         # página que sai do site (login de outro host): falha clara, sem mapa
         cod, out = qa(projeto, "explorar", "fora", "--perfil", "aluno")
         assert cod == 1 and "saiu do site: localhost" in out, out
+        # falha em todos os perfis não apaga o índice do último mapa bom
+        indice_antes = (raiz / "MAPA.md").read_text(encoding="utf-8")
+        cod, out = qa(projeto, "explorar", "home", "--perfil", "aluno", "--rota", "/vai-pra-fora.html")
+        assert cod == 1 and "último mapa bom continua" in out, out
+        assert (raiz / "MAPA.md").read_text(encoding="utf-8") == indice_antes
     finally:
         site.shutdown()
 
