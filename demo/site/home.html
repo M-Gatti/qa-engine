@@ -55,10 +55,12 @@ if (!localStorage.getItem('tourVisto')) setTimeout(abrirTour, 800);
 
 document.getElementById('ver-todas').addEventListener('click', () => console.log('todas'));
 
-api('/api/comunicados').then((r) => r.json()).then((d) => {
+api('/api/comunicados').then((r) => { if (!r.ok) throw new Error('http ' + r.status); return r.json(); }).then((d) => {
   const ul = document.getElementById('comunicados'); ul.innerHTML = '';
-  for (const c of d.itens) { const li = document.createElement('li'); li.innerHTML = `<a href="/comunicado.html?id=${c.id}">${c.titulo}</a>`; ul.appendChild(li); }
+  for (const c of d.itens) { const li = document.createElement('li'); li.innerHTML = `<a href="/comunicado.html?id=${c.id}">${c.titulo ?? 'Título indisponível'}</a>`; ul.appendChild(li); }
   api('/api/visto', { method: 'POST', body: JSON.stringify({ comunicado: d.itens[0].id, email: 'aluno.teste@demo.test', senha: 'nao-deveria-ir' }) });
+}).catch(() => {
+  document.getElementById('comunicados').innerHTML = '<li role="alert">Comunicados indisponíveis no momento. Tente mais tarde.</li>';
 });
 api('/api/nao-existe').catch(() => {});
 fetch(`http://localhost:${location.port}/rum`, { method: 'POST', body: 'evento=home', mode: 'no-cors' }).catch(() => {}); // terceiro
