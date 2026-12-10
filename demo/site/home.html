@@ -61,6 +61,7 @@ api('/api/comunicados').then((r) => r.json()).then((d) => {
   api('/api/visto', { method: 'POST', body: JSON.stringify({ comunicado: d.itens[0].id, email: 'aluno.teste@demo.test', senha: 'nao-deveria-ir' }) });
 });
 api('/api/nao-existe').catch(() => {});
+fetch(`http://localhost:${location.port}/rum`, { method: 'POST', body: 'evento=home', mode: 'no-cors' }).catch(() => {}); // terceiro
 console.error('falha simulada no widget de clima');
 
 new IntersectionObserver((ents, obs) => {

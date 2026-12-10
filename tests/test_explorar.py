@@ -223,10 +223,15 @@ def test_explorar_ponta_a_ponta(tmp_path):
         eps = {f"{e['metodo']} {e['caminho']}": e for e in aluno["endpoints"]}
         assert {"GET /api/comunicados", "POST /api/visto", "GET /api/nao-existe", "GET /api/atividades"} <= set(eps)
         assert eps["GET /api/nao-existe"]["com_erro"] and "tour" not in eps["GET /api/atividades"]["estados"]
+        assert eps["POST /rum"]["terceiro"] and not eps["GET /api/comunicados"]["terceiro"]
+        assert not any("/rum" in a for a in aluno["achados"])
+        assert aluno["resumo"]["terceiros"] == 1
+        colecao = (raiz / execucao / "aluno/api/colecao.postman.json").read_text(encoding="utf-8")
+        assert "/rum" not in colecao
         assert any("api/nao-existe" in a for a in aluno["achados"]) and any("falha simulada" in a for a in aluno["achados"])
         assert any("sem papel" in a for a in aluno["achados"]) and any("Página antiga" in a for a in aluno["achados"])
         md = (raiz / execucao / "aluno/mapa.md").read_text(encoding="utf-8")
-        for trecho in ("## Achados", "## Elementos por seção", "### Comunicados", "### Próximas atividades", "## APIs chamadas", "## Estados"):
+        for trecho in ("## Achados", "## Elementos por seção", "### Comunicados", "### Próximas atividades", "## APIs do app", "## Terceiros", "## Estados"):
             assert trecho in md, trecho
         assert (raiz / execucao / "aluno/aria.yml").read_text(encoding="utf-8").strip()
         assert len(list((raiz / execucao / "aluno/telas").glob("*.png"))) >= 3
@@ -332,3 +337,19 @@ def test_navegador(tmp_path, monkeypatch):
     from qa_engine.cli import montar_parser
     a = montar_parser().parse_args(["explorar", "home", "--navegador", "headless"])
     assert a.navegador == "headless"
+
+
+def test_app_terceiro_e_cancelada():
+    assert pm.dominio_base("dev.app.pucpr.br") == "pucpr.br" and pm.dominio_base("api.empresa.com.br") == "empresa.com.br"
+    assert pm.dominio_base("browser-intake-datadoghq.com") == "browser-intake-datadoghq.com"
+    base = "https://dev.app.exemplo.edu.br"
+    assert pm.do_app("https://api.nonprod.exemplo.edu.br", base)
+    assert not pm.do_app("https://login.microsoftonline.com", base)
+    assert pm.do_app("https://gateway.outra.com", base, ["*.outra.com"]) and pm.do_app("https://outra.com", base, ["*.outra.com"])
+    eps = pm.endpoints([
+        {"metodo": "POST", "url": "https://rum.terceiro.com/api/v2/rum", "status": 202, "falha": "net::ERR_ABORTED"},
+        {"metodo": "GET", "url": "https://dev.app.exemplo.edu.br/", "falha": "net::ERR_CONNECTION_RESET"},
+    ])
+    por = {e["caminho"]: e for e in eps}
+    assert not por["/api/v2/rum"]["com_erro"]   # cancelado pelo navegador com status: não é erro
+    assert por["/"]["com_erro"]                 # falha de rede de verdade continua

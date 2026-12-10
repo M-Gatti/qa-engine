@@ -65,6 +65,12 @@ class Handler(SimpleHTTPRequestHandler):
         u = urlparse(self.path)
         tamanho = int(self.headers.get("Content-Length") or 0)
         corpo = self.rfile.read(tamanho) if tamanho else b""
+        if u.path == "/rum":  # "telemetria de terceiro" (a página chama por outro host: localhost)
+            self.send_response(202)
+            self.send_header("Access-Control-Allow-Origin", "*")
+            self.send_header("Content-Length", "0")
+            self.end_headers()
+            return
         if not self._autorizado():
             return self._json(401, {"erro": "sem token"})
         if u.path == "/api/visto":
