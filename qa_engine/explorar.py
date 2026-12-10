@@ -356,7 +356,8 @@ def erro_do_log(log: Path) -> str:
     if not linha:
         return "o explorador não gravou nada (veja explorar.log)"
     if "Executable doesn't exist" in linha:
-        return "navegador do Playwright não instalado: rode qa setup (ou defina navegador.canal: chrome/msedge)"
+        return ("navegador do Playwright não instalado: rode qa setup, ou use o Edge do Windows "
+                "(navegador.canal: msedge no qa.config.yaml, ou $env:QA_CANAL=\"msedge\")")
     return hg.mascarar(linha)[:200]
 
 
@@ -409,8 +410,8 @@ def explorar(cfg: Config, tela: str, perfis: list[Perfil], op: dict, headed: boo
             ma = _ler_mapa(raiz_tela / anterior / p)
             if ma:
                 mapas_ant[p] = ma
-    (raiz_tela / INDICE).write_text(indice_md(tela, execucao, mapas, falhas, anterior, mapas_ant), encoding="utf-8")
-    if mapas:
+    if mapas:  # execução que falhou em todos os perfis não apaga o índice do último mapa bom
+        (raiz_tela / INDICE).write_text(indice_md(tela, execucao, mapas, falhas, anterior, mapas_ant), encoding="utf-8")
         (raiz_tela / PONTEIRO).write_text(execucao, encoding="utf-8")
     manter_ultimas(raiz_tela, int((cfg.explorar or {}).get("manter", 5)))
 
@@ -432,7 +433,10 @@ def explorar(cfg: Config, tela: str, perfis: list[Perfil], op: dict, headed: boo
             ne, se = diferenca([chave_elemento(e) for e in ant["elementos"]], [chave_elemento(e) for e in m["elementos"]])
             na, sa = diferenca([chave_endpoint(e) for e in ant["endpoints"]], [chave_endpoint(e) for e in m["endpoints"]])
             linhas.append(f"  mudanças em {p} desde {anterior}: +{len(ne)}/-{len(se)} elementos, +{len(na)}/-{len(sa)} APIs")
-    linhas.append(f"  mapa: {rel(cfg, raiz_tela / INDICE)}")
+    if mapas:
+        linhas.append(f"  mapa: {rel(cfg, raiz_tela / INDICE)}")
+    elif anterior:
+        linhas.append(f"  o último mapa bom continua em {rel(cfg, raiz_tela / INDICE)} ({anterior})")
     for p, m in list(mapas.items())[:2]:
         if m["endpoints"]:
             linhas.append(f"  Postman ({p}): {rel(cfg, pasta / p / 'api' / 'colecao.postman.json')} (+ ambiente.postman.json)")
