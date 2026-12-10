@@ -345,6 +345,21 @@ def manter_ultimas(pasta: Path, n: int) -> None:
 
 # ---------------------------------------------------------------- comando
 
+def erro_do_log(log: Path) -> str:
+    """Primeira linha de erro da última execução no log, com dica para os casos conhecidos."""
+    try:
+        texto = log.read_text(encoding="utf-8", errors="replace")
+    except OSError:
+        return "o explorador não gravou nada (veja explorar.log)"
+    ultimo = texto.rsplit("\n$ ", 1)[-1]
+    linha = next((l.strip() for l in ultimo.splitlines() if l.strip().startswith(("Error:", "TypeError:", "SyntaxError:"))), "")
+    if not linha:
+        return "o explorador não gravou nada (veja explorar.log)"
+    if "Executable doesn't exist" in linha:
+        return "navegador do Playwright não instalado: rode qa setup (ou defina navegador.canal: chrome/msedge)"
+    return hg.mascarar(linha)[:200]
+
+
 def explorar(cfg: Config, tela: str, perfis: list[Perfil], op: dict, headed: bool = False) -> tuple[int, list[str]]:
     config_ts = cfg.raiz / CONFIG_TS
     if not config_ts.exists():
@@ -377,11 +392,12 @@ def explorar(cfg: Config, tela: str, perfis: list[Perfil], op: dict, headed: boo
                                   limite_s=op["limite_s"] + 60)
         bruto_arq = sub / "bruto.json"
         if not bruto_arq.exists():
-            falhas[p.nome] = "passou do tempo limite" if cod == ex.TEMPO_LIMITE else "o explorador não gravou nada (veja explorar.log)"
+            falhas[p.nome] = "passou do tempo limite" if cod == ex.TEMPO_LIMITE else erro_do_log(log)
             continue
         bruto = json.loads(bruto_arq.read_text(encoding="utf-8"))
         if bruto.get("erro"):
-            falhas[p.nome] = f"{bruto['erro']}; sessão vencida? rode qa login --perfil {p.nome}"
+            dica = f"; sessão vencida? rode qa login --perfil {p.nome}" if "saiu do site" in bruto["erro"] else ""
+            falhas[p.nome] = hg.mascarar(bruto["erro"])[:200] + dica
             bruto_arq.unlink(missing_ok=True)
             continue
         m = processar(bruto, cfg)

@@ -34,7 +34,8 @@ export default defineConfig({
   reporter: [['json', { outputFile: path.join(saida, 'relatorio.json') }], ['line']],
   use: {
     baseURL: run.base_url,
-    channel: run.canal || undefined,
+    // sem canal: o Chromium completo em modo sem janela (o "qa setup" instala ele; o headless shell nem sempre)
+    channel: run.canal || 'chromium',
     viewport: { width: 1366, height: 768 },
     locale: 'pt-BR',
     timezoneId: 'America/Sao_Paulo',

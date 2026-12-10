@@ -614,37 +614,45 @@ test('explorar', async ({ page, context }, info) => {
     fs.writeFileSync(path.join(SAIDA, 'bruto.json'), JSON.stringify(dados, null, 1), 'utf-8');
   };
 
-  log(`abrindo ${op.rota} como ${perfil}`);
-  await abrir(page);
-  const fora = saiuDoSite(page);
-  if (fora) {
-    await gravar({ erro: `saiu do site: ${fora}` });
-    throw new Error(`saiu do site: ${fora} (sessão vencida? rode qa login --perfil ${perfil})`);
-  }
-  tituloTela = mascarar(await page.title().catch(() => '')).slice(0, 120);
-  urlTela = limparUrl(page.url());
-  await fecharSobreposicoes(page, true);
+  try {
+    log(`abrindo ${op.rota} como ${perfil}`);
+    await abrir(page);
+    const fora = saiuDoSite(page);
+    if (fora) {
+      await gravar({ erro: `saiu do site: ${fora}` });
+      throw new Error(`saiu do site: ${fora} (sessão vencida? rode qa login --perfil ${perfil})`);
+    }
+    tituloTela = mascarar(await page.title().catch(() => '')).slice(0, 120);
+    urlTela = limparUrl(page.url());
+    await fecharSobreposicoes(page, true);
 
-  estadoAtual = 'inicial';
-  const rolagem = await rolar(page);
-  const inteira = rolagem.modo === 'página' ? await print(page, 'pagina-inteira', true) : undefined;
-  const ariaTela = await aria(page);
-  if (ariaTela) fs.writeFileSync(path.join(SAIDA, 'aria.yml'), ariaTela, 'utf-8');
-  estados.unshift({ nome: 'inicial', acao: 'abrir a rota', url: limparUrl(page.url()), prints: inteira ? [inteira, ...rolagem.prints] : rolagem.prints,
-    elementos: [...elementos.values()].filter((e) => e.estados.includes('inicial')).map((e) => e.id), dialogos: [] });
-  log(`tela inicial: ${elementos.size} elementos, ${chamadas.length} chamadas de API`);
+    estadoAtual = 'inicial';
+    const rolagem = await rolar(page);
+    const inteira = rolagem.modo === 'página' ? await print(page, 'pagina-inteira', true) : undefined;
+    const ariaTela = await aria(page);
+    if (ariaTela) fs.writeFileSync(path.join(SAIDA, 'aria.yml'), ariaTela, 'utf-8');
+    estados.unshift({ nome: 'inicial', acao: 'abrir a rota', url: limparUrl(page.url()), prints: inteira ? [inteira, ...rolagem.prints] : rolagem.prints,
+      elementos: [...elementos.values()].filter((e) => e.estados.includes('inicial')).map((e) => e.id), dialogos: [] });
+    log(`tela inicial: ${elementos.size} elementos, ${chamadas.length} chamadas de API`);
 
-  for (const ed of op.estados) {
-    log(`estado ${ed.nome}: clicar "${ed.clicar}"`);
-    await estadoDeclarado(page, ed);
-  }
-  for (const est of estados) if (est.aria && est.nome !== 'inicial') {
-    fs.writeFileSync(path.join(SAIDA, `aria-${est.nome.replace(/[^\w-]+/g, '-')}.yml`), est.aria, 'utf-8');
-    delete est.aria;
-  }
+    for (const ed of op.estados) {
+      log(`estado ${ed.nome}: clicar "${ed.clicar}"`);
+      await estadoDeclarado(page, ed);
+    }
+    for (const est of estados) if (est.aria && est.nome !== 'inicial') {
+      fs.writeFileSync(path.join(SAIDA, `aria-${est.nome.replace(/[^\w-]+/g, '-')}.yml`), est.aria, 'utf-8');
+      delete est.aria;
+    }
 
-  const links = op.visitar_links ? await visitarLinks(page) : [];
-  if (op.visitar_links) log(`links visitados: ${links.length}`);
-  await gravar({ rolagem: { modo: rolagem.modo, trechos: rolagem.passos, altura: rolagem.altura }, links_visitados: links });
+    const links = op.visitar_links ? await visitarLinks(page) : [];
+    if (op.visitar_links) log(`links visitados: ${links.length}`);
+    await gravar({ rolagem: { modo: rolagem.modo, trechos: rolagem.passos, altura: rolagem.altura }, links_visitados: links });
+  } catch (e) {
+    if (!fs.existsSync(path.join(SAIDA, 'bruto.json'))) {
+      const msg = mascarar(String((e as Error).message ?? e).split('\n')[0]).slice(0, 200);
+      await gravar({ erro: `parou: ${msg}` }).catch(() => undefined);
+    }
+    throw e;
+  }
   log(`pronto em ${Math.round((Date.now() - t0) / 1000)}s`);
 });
