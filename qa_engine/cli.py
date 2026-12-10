@@ -331,6 +331,18 @@ def cmd_registrar(a) -> int:
     return 0
 
 
+def cmd_explorar(a) -> int:
+    from . import explorar as xp
+    cfg = carregar()
+    perfis = cfg.escolher_perfis(a.perfil) if a.perfil else cfg.perfis[:1]
+    fechar = [x.strip() for x in a.fechar.split(",") if x.strip()] if a.fechar else None
+    op = xp.opcoes(cfg, a.tela, rota=a.rota, fechar=fechar, visitar_links=a.visitar_links,
+                   com_valores=a.com_valores, sem_sessao=a.sem_sessao)
+    codigo, linhas = xp.explorar(cfg, a.tela, perfis, op, headed=a.headed)
+    print("\n".join(linhas))
+    return codigo
+
+
 def montar_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(prog="qa", description="qa-engine: um comando por etapa de QA")
     p.add_argument("--version", action="version", version=f"qa-engine {__version__}")
@@ -400,6 +412,17 @@ def montar_parser() -> argparse.ArgumentParser:
     s = sub.add_parser("revisao", help="rascunho da IA × casos aprovados (casos-ia.md e casos.md)")
     s.add_argument("pbi")
     s.set_defaults(f=cmd_revisao)
+
+    s = sub.add_parser("explorar", help="mapa da tela: elementos com locator, links, estados, APIs e Postman")
+    s.add_argument("tela", help="nome da tela (explorar.telas.<tela> no qa.config.yaml)")
+    s.add_argument("--perfil", help="perfis separados por vírgula (padrão: o primeiro do qa.config.yaml)")
+    s.add_argument("--rota", help="caminho da tela (sobrepõe explorar.telas.<tela>.rota)")
+    s.add_argument("--fechar", help="nomes dos botões que fecham tour/onboarding, separados por vírgula")
+    s.add_argument("--visitar-links", action="store_true", help="abre cada link interno (só navegação) e registra o status")
+    s.add_argument("--com-valores", action="store_true", help="guarda exemplos de valores das APIs (mascarados)")
+    s.add_argument("--sem-sessao", action="store_true", help="explora sem login (tela pública)")
+    s.add_argument("--headed", action="store_true", help="mostra o navegador")
+    s.set_defaults(f=cmd_explorar)
 
     s = sub.add_parser("perfis", help="perfis, contas (só nomes) e sessões")
     s.set_defaults(f=cmd_perfis)

@@ -71,7 +71,7 @@ TEMPO_LIMITE = 124  # código de saída quando o processo passa do tempo
 
 
 # Linhas de andamento do Playwright (reporter list/line): "[3/11] [perfil] › ...", "✓ 3 [perfil] ...", "✘ ..."
-_PROGRESSO = re.compile(r"^\s*(\[\d+/\d+\]|[✓✔✘✗×]\s|ok \d+ |x \d+ )")
+_PROGRESSO = re.compile(r"^\s*(\[\d+/\d+\]|[✓✔✘✗×]\s|ok \d+ |x \d+ |explorar › )")
 
 
 def _ecoar(linha: str, prefixo: str = "") -> None:
@@ -121,17 +121,18 @@ def _executar(cmd: list[str], cwd: Path, amb: dict, log: Path, limite_s: float |
 
 def rodar_playwright(cfg: Config, modo: str, perfis: list[Perfil], saida: Path, log: Path,
                      pbi: str | None = None, headed: bool = False, extra: list[str] | None = None,
-                     env_extra: dict | None = None) -> int:
+                     env_extra: dict | None = None, config: Path | None = None,
+                     limite_s: float | None = None) -> int:
     saida.mkdir(parents=True, exist_ok=True)
     amb = cfg.ambiente()
     amb.update(env_extra or {})
     amb["QA_RUN"] = _qa_run(cfg, modo, perfis, saida, pbi)
     amb.setdefault("FORCE_COLOR", "0")
-    cmd = [*comando_playwright(cfg.raiz), "test", "-c", str(cfg.raiz / cfg.playwright_config)]
+    cmd = [*comando_playwright(cfg.raiz), "test", "-c", str(config or cfg.raiz / cfg.playwright_config)]
     if headed:
         cmd.append("--headed")
     cmd += extra or []
-    limite = float(cfg.login.get("limite_s", 300)) if modo == "login" else float(cfg.limite_execucao_s)
+    limite = limite_s or (float(cfg.login.get("limite_s", 300)) if modo == "login" else float(cfg.limite_execucao_s))
     return _executar(cmd, cfg.raiz, amb, log, limite, eco=modo != "login")
 
 

@@ -1,0 +1,73 @@
+<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><title>Demo QA - Home</title><script src="/base.js"></script>
+<style>
+body{font-family:sans-serif;margin:0}nav{padding:12px 24px;background:#eef}nav a{margin-right:16px}
+main{max-width:760px;margin:24px auto;padding:0 16px}section{margin:32px 0}
+.banner{background:#ffe9c7;padding:16px;border-radius:8px}.espaco{height:1400px;border-left:4px dashed #ddd;padding-left:12px;color:#999}
+.cartao{border:1px solid #ccc;border-radius:6px;padding:10px;margin:8px 0;cursor:pointer}
+#tour{position:fixed;inset:0;background:rgba(0,0,0,.45);display:none;align-items:center;justify-content:center}
+#tour.on{display:flex}#tour>div{background:#fff;padding:24px;border-radius:8px;max-width:380px}
+</style></head>
+<body>
+<nav aria-label="Menu principal"><a href="/home.html">Início</a><a href="/agenda.html">Agenda</a>
+  <a href="/frequencia.html" data-so="Docente">Lançar frequência</a><a href="/logout.html">Sair</a></nav>
+<main>
+  <h1>Olá, <span data-perfil></span></h1>
+  <div class="banner" role="region" aria-label="Boas-vindas">
+    <p>Bem-vindo ao portal de demonstração.</p>
+    <button type="button" id="abrir-tour">Conhecer o portal</button>
+  </div>
+  <label for="busca">Buscar</label> <input id="busca" type="search" placeholder="Buscar no portal">
+
+  <section aria-labelledby="t-com"><h2 id="t-com">Comunicados</h2><ul id="comunicados"><li>carregando…</li></ul></section>
+
+  <section aria-labelledby="t-links"><h2 id="t-links">Links úteis</h2>
+    <ul><li><a href="/agenda.html">Agenda acadêmica</a></li>
+        <li><a href="https://example.org/biblioteca" target="_blank" rel="noopener">Biblioteca digital</a></li>
+        <li><a href="mailto:suporte@demo.test">Fale com o suporte</a></li>
+        <li><a href="/nao-existe.html">Página antiga</a></li></ul></section>
+
+  <div class="espaco">(conteúdo longo: as próximas atividades só carregam quando a seção aparece na tela)</div>
+
+  <section aria-labelledby="t-ativ"><h2 id="t-ativ">Próximas atividades</h2><div id="atividades" data-testid="lista-atividades">…</div>
+    <div class="cartao" id="ver-todas">Ver todas as atividades</div></section>
+</main>
+
+<div id="tour" role="dialog" aria-modal="true" aria-label="Tour de boas-vindas"><div>
+  <h2 id="tour-titulo">Passo <span id="passo">1</span> de 3</h2><p id="tour-texto">Aqui ficam os comunicados.</p>
+  <button type="button" id="tour-prox">Próximo</button> <button type="button" id="tour-pular">Pular</button></div></div>
+
+<script>
+const token = sessionStorage.getItem('token');
+const perfilAtivo = sessionStorage.getItem('perfil');
+const api = (url, opt = {}) => fetch(url, { ...opt, headers: { ...(opt.headers || {}), Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' } });
+
+// tour: abre sozinho no primeiro acesso (localStorage) e pelo banner
+const tour = document.getElementById('tour');
+const textos = ['Aqui ficam os comunicados.', 'Os links úteis levam às outras áreas.', 'Suas próximas atividades ficam no fim.'];
+let passo = 0;
+function mostrarPasso() { document.getElementById('passo').textContent = passo + 1; document.getElementById('tour-texto').textContent = textos[passo]; }
+function abrirTour() { passo = 0; mostrarPasso(); tour.classList.add('on'); }
+function fecharTour() { tour.classList.remove('on'); localStorage.setItem('tourVisto', '1'); }
+document.getElementById('abrir-tour').onclick = abrirTour;
+document.getElementById('tour-pular').onclick = fecharTour;
+document.getElementById('tour-prox').onclick = () => { if (passo < 2) { passo++; mostrarPasso(); } else fecharTour(); };
+if (!localStorage.getItem('tourVisto')) setTimeout(abrirTour, 800);
+
+document.getElementById('ver-todas').addEventListener('click', () => console.log('todas'));
+
+api('/api/comunicados').then((r) => r.json()).then((d) => {
+  const ul = document.getElementById('comunicados'); ul.innerHTML = '';
+  for (const c of d.itens) { const li = document.createElement('li'); li.innerHTML = `<a href="/comunicado.html?id=${c.id}">${c.titulo}</a>`; ul.appendChild(li); }
+  api('/api/visto', { method: 'POST', body: JSON.stringify({ comunicado: d.itens[0].id, email: 'aluno.teste@demo.test', senha: 'nao-deveria-ir' }) });
+});
+api('/api/nao-existe').catch(() => {});
+console.error('falha simulada no widget de clima');
+
+new IntersectionObserver((ents, obs) => {
+  if (!ents.some((e) => e.isIntersecting)) return; obs.disconnect();
+  api('/api/atividades?perfil=' + encodeURIComponent(perfilAtivo)).then((r) => r.json()).then((lista) => {
+    const div = document.getElementById('atividades'); div.innerHTML = '';
+    for (const a of lista) { const b = document.createElement('button'); b.type = 'button'; b.textContent = 'Abrir ' + a.titulo; div.appendChild(b); }
+  });
+}).observe(document.getElementById('atividades'));
+</script></body></html>

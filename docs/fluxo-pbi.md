@@ -17,9 +17,11 @@ comando `qa` (zero token), o Cursor entra onde há julgamento sobre a PBI, e o C
 | # | Etapa | Quem | Como | Custo |
 |---|---|---|---|---|
 | 0 | Preparar | você | `qa perfis` (contas e sessões) e `qa novo <pbi>` | 0 |
+| 0b | Mapear a tela (tela nova ou que mudou) | você | `qa explorar <tela> --perfil <p>` (botão Explorar tela): elementos com locator, links, APIs, Postman | 0 |
 | 1 | Ler a PBI e levantar dúvidas | Cursor | prompt `1-ler-pbi.md`, chat novo, MCP do board ligado | baixo |
 | 2 | Casos de teste | Cursor + você | prompt `2-casos.md`; você responde "aprovado" | médio |
-| 3 | Testes automatizados | Cursor | prompt `3-testes.md` (parte da gravação do codegen, se houver) | médio |
+| 2b | Casos e testes a partir do mapa | Cursor | prompt `6-mapa-para-testes.md`: lê só o `MAPA.md`, usa os locators dele, lista os achados | baixo |
+| 3 | Testes automatizados | Cursor | prompt `3-testes.md` (parte do mapa ou da gravação do codegen) | médio |
 | 4 | Rodar | você | `qa rodar <pbi>` (botão Rodar) | 0 |
 | 5 | Falhou | Cursor | prompt `4-corrigir-falha.md`, só com a linha do erro | baixo |
 | 5b | Falhou por ambiente ou pelo `qa` | Claude | Central > Ponte > Pacote para o Claude | baixo |
@@ -37,6 +39,7 @@ como pasta (`testes/<principal>/`), cite as outras no `PBI.md` e no nome de cada
 - `npx playwright` ou `npx <pacote>@<versão>` no lugar do `qa`.
 - `if` no teste para decidir o esperado: vira dois casos, com o perfil no `perfis.yaml`.
 - Mais de duas tentativas de correção do mesmo erro.
+- O Cursor abrindo o app para "descobrir" seletor: o seletor vem do `qa explorar`.
 
 ## Token: onde vai e como economizar
 
