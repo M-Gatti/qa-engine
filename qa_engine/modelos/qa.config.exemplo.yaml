@@ -39,6 +39,7 @@ explorar:                       # qa explorar <tela>: mapa da tela (elementos, l
   pasta: mapa                   # saída em mapa/<tela>/ (MAPA.md + as 5 últimas execuções)
   fechar: [Pular]               # botões que fecham tour/onboarding antes de mapear (a sobreposição vira um estado)
   manter: 5
+  # hosts_app: ["*.minhaempresa.com"]   # APIs do app em outro domínio; o resto vira "terceiros" (fora dos achados e do Postman)
   telas:
     home:
       rota: /

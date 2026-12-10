@@ -99,10 +99,13 @@ def processar(bruto: dict, cfg: Config) -> dict:
             lk.update({k: v.get(k) for k in ("status", "final", "titulo", "erro") if v.get(k) is not None})
         links.append(lk)
     eps = pm.endpoints(bruto.get("chamadas", []))
+    hosts_app = [str(h) for h in ((cfg.explorar or {}).get("hosts_app") or [])]
+    for e in eps:
+        e["terceiro"] = not pm.do_app(e["host"], cfg.base_url, hosts_app)
     erros = bruto.get("erros", [])
     achados = []
     for e in eps:
-        if e["com_erro"]:
+        if e["com_erro"] and not e["terceiro"]:
             st = ", ".join(map(str, e["status"])) or "; ".join(sorted(set(e["falhas"])))[:80]
             achados.append(f"API {e['metodo']} {e['caminho']} respondeu {st}")
     # console da própria tela (visitas de links ficam fora); repetidos viram um só, com contagem
@@ -135,9 +138,15 @@ def processar(bruto: dict, cfg: Config) -> dict:
     if est.get("imagens_sem_alt"):
         achados.append(f"{est['imagens_sem_alt']} imagem(ns) visível(is) sem alt")
     ambiguos = [e for e in els if not e.get("unico")]
+    terceiros_erro = [e for e in eps if e["terceiro"] and e["com_erro"]]
+    if terceiros_erro:
+        achados.append(f"terceiros com erro (não é do app): " + ", ".join(
+            f"{urlsplit(e['host']).hostname}{e['caminho']}" for e in terceiros_erro[:3]))
+    app = [e for e in eps if not e["terceiro"]]
     resumo = {
         "elementos": len(els), "unicos": len(els) - len(ambiguos), "ambiguos": len(ambiguos),
-        "links": len(links), "endpoints": len(eps), "endpoints_com_erro": sum(e["com_erro"] for e in eps),
+        "links": len(links), "endpoints": len(app), "terceiros": len(eps) - len(app),
+        "endpoints_com_erro": sum(e["com_erro"] for e in app),
         "chamadas": len(bruto.get("chamadas", [])), "erros_console": sum(er["tipo"] == "console" for er in erros),
         "excecoes": sum(er["tipo"] == "exceção" for er in erros), "sem_papel": len(sem_papel),
     }
@@ -172,7 +181,7 @@ def mapa_md(m: dict) -> str:
     L = [f"# Mapa: {m['tela']} · perfil {m['perfil']}", "",
          f"Rota `{m['rota']}` · título \"{m['titulo']}\" · {m['quando'][:16].replace('T', ' ')} UTC · {m['duracao_s']}s · qa-engine {m['qa_engine']}",
          f"Resumo: {r['elementos']} elementos ({r['unicos']} com locator único) · {r['links']} links · "
-         f"{r['endpoints']} endpoints de API ({r['chamadas']} chamadas) · {r['erros_console']} erro(s) no console"]
+         f"{r['endpoints']} endpoints do app ({r.get('terceiros', 0)} de terceiros, {r['chamadas']} chamadas) · {r['erros_console']} erro(s) no console"]
     if m["sobreposicoes_fechadas"]:
         L.append("Sobreposições fechadas: " + ", ".join(f"\"{f['nome']}\" ({f['cliques']} clique(s))" for f in m["sobreposicoes_fechadas"]))
     rg = m["rolagem"]
@@ -215,14 +224,24 @@ def mapa_md(m: dict) -> str:
                     vis += f" → {_caminho(lk['final']) if '://' in lk['final'] else lk['final']}"
             L.append(f"| {_md_cel(lk['nome'])} | {_md_cel(dest)} | {lk['tipo']}{' (nova aba)' if lk['nova_aba'] else ''} | {_md_cel(vis)} |")
         L.append("")
-    if m["endpoints"]:
-        L += ["## APIs chamadas", "", "| Método | Caminho | Status | Chamadas | ms médio | Estados | Autenticação |", "|---|---|---|---|---|---|---|"]
-        for e in m["endpoints"]:
+    app = [e for e in m["endpoints"] if not e.get("terceiro")]
+    terceiros = [e for e in m["endpoints"] if e.get("terceiro")]
+    if app:
+        L += ["## APIs do app", "", "| Método | Caminho | Status | Chamadas | ms médio | Estados | Autenticação |", "|---|---|---|---|---|---|---|"]
+        for e in app:
             host = urlsplit(e["host"]).netloc
             st = ", ".join(map(str, e["status"])) or ("falha" if e["falhas"] else "-")
             L.append(f"| {e['metodo']} | {_md_cel(host + e['caminho'])} | {st} | {e['chamadas']} | {e['ms_medio'] or '-'} | "
                      f"{_md_cel(', '.join(e['estados']))} | {', '.join(e['auth']) or '-'} |")
         L += ["", "Coleção do Postman: `api/colecao.postman.json` + `api/ambiente.postman.json` (preencha token/cookie no ambiente).", ""]
+    if terceiros:
+        hosts: dict[str, int] = {}
+        for e in terceiros:
+            h = urlsplit(e["host"]).hostname or "?"
+            hosts[h] = hosts.get(h, 0) + e["chamadas"]
+        L += ["## Terceiros (telemetria, login, CDN)",
+              "Fora dos achados e da coleção. Se algum é do app, liste em explorar.hosts_app.", "",
+              *[f"- {h}: {n} chamada(s)" for h, n in sorted(hosts.items())], ""]
     outros = [s for s in m["estados"] if s["nome"] != "inicial"]
     if outros:
         L += ["## Estados", ""]
@@ -247,6 +266,8 @@ def mapa_md(m: dict) -> str:
 
 def gravar_mapa(m: dict, pasta: Path, cfg: Config) -> None:
     eps, chamadas = m.pop("_endpoints"), m.pop("_chamadas")
+    if not (cfg.explorar or {}).get("postman_terceiros"):
+        eps = [e for e in eps if not e.get("terceiro")]
     (pasta / "mapa.json").write_text(json.dumps({**m, "chamadas": chamadas}, ensure_ascii=False, indent=1), encoding="utf-8")
     (pasta / "mapa.md").write_text(mapa_md(m), encoding="utf-8")
     if eps:
@@ -326,7 +347,8 @@ def indice_md(tela: str, execucao: str, mapas: dict[str, dict], falhas: dict[str
 def _resumo_terminal(p: str, m: dict) -> str:
     r = m["resumo"]
     partes = [f"{r['elementos']} elementos ({r['unicos']} únicos)", f"{r['links']} links",
-              f"{r['endpoints']} APIs" + (f" ({r['endpoints_com_erro']} com erro)" if r['endpoints_com_erro'] else "")]
+              f"{r['endpoints']} APIs do app" + (f" ({r['endpoints_com_erro']} com erro)" if r['endpoints_com_erro'] else "")
+              + (f" + {r['terceiros']} de terceiros" if r.get("terceiros") else "")]
     if r["erros_console"] or r["excecoes"]:
         partes.append(f"{r['erros_console'] + r['excecoes']} erro(s) no console")
     if m["sobreposicoes_fechadas"]:
