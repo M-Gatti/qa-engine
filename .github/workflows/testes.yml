@@ -27,6 +27,7 @@ jobs:
         run: |
           mkdir -p /tmp/pw && cd /tmp/pw && npm init -y >/dev/null && npm i -D @playwright/test >/dev/null
           npx playwright install --with-deps chromium
+          npm i -g newman >/dev/null
       - name: Testes (unidade + ponta a ponta na demo)
         run: python -m pytest -q
       - name: Guarda as evidências da demo se falhar

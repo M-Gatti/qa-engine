@@ -19,6 +19,9 @@ COPIAS = [
     ("motor/fixtures.ts", ".qa/motor/fixtures.ts", True),
     ("motor/interacao.ts", ".qa/motor/interacao.ts", True),
     ("motor/login-microsoft.ts", ".qa/motor/login-microsoft.ts", True),
+    ("motor/explorar/explorar.config.ts", ".qa/motor/explorar/explorar.config.ts", True),
+    ("motor/explorar/explorar.spec.ts", ".qa/motor/explorar/explorar.spec.ts", True),
+    ("motor/explorar/higiene.ts", ".qa/motor/explorar/higiene.ts", True),
     ("prompts/README.md", ".qa/prompts/README.md", True),
     ("prompts/1-ler-pbi.md", ".qa/prompts/1-ler-pbi.md", True),
     ("prompts/2-casos.md", ".qa/prompts/2-casos.md", True),
@@ -26,6 +29,7 @@ COPIAS = [
     ("prompts/4-corrigir-falha.md", ".qa/prompts/4-corrigir-falha.md", True),
     ("prompts/5-aprovar-plano.md", ".qa/prompts/5-aprovar-plano.md", True),
     ("prompts/0-adaptar.md", ".qa/prompts/0-adaptar.md", True),
+    ("prompts/6-mapa-para-testes.md", ".qa/prompts/6-mapa-para-testes.md", True),
     ("playwright.config.ts", "qa.playwright.config.ts", False),
     ("login/login.setup.ts", "login/login.setup.ts", False),
     ("qa.config.exemplo.yaml", ARQUIVO_CONFIG, False),
@@ -41,10 +45,12 @@ COPIAS = [
     ("botoes/qa-plano.bat", "botoes/qa-plano.bat", False),
     ("botoes/qa-aplicar.bat", "botoes/qa-aplicar.bat", False),
     ("botoes/qa-status.bat", "botoes/qa-status.bat", False),
+    ("botoes/qa-explorar.bat", "botoes/qa-explorar.bat", False),
 ]
 
 IGNORAR = [".auth/", ".env", "node_modules/", "saida/", "evidencias-manuais/", "test-results/",
-           "playwright-report/", "*.webm", "*.mp4", "*.pdf"]
+           "playwright-report/", "*.webm", "*.mp4", "*.pdf",
+           "mapa/**/*.png", "mapa/**/mapa.json", "mapa/**/explorar.log", "mapa/**/relatorio.json", "mapa/**/test-results/"]
 
 
 def _cmd(*args: str, cwd: Path | None = None) -> tuple[int, str]:
