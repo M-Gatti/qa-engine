@@ -59,7 +59,9 @@ def _qa_run(cfg: Config, modo: str, perfis: list[Perfil], saida: Path, pbi: str 
                        for p in perfis],
             "saida": str(saida),
             "base_url": cfg.base_url,
-            "canal": cfg.canal,
+            # testes e login usam o config do projeto: "auto" e "headless" viram o padrão do Playwright;
+            # o explorador recebe o valor como está e decide no explorar.config.ts
+            "canal": cfg.canal if modo == "explorar" else ("" if cfg.canal in ("auto", "headless") else cfg.canal),
             "pasta_testes": cfg.pasta_testes,
             "auth_dir": str(cfg.dir_auth),
             "tentativas": cfg.tentativas,

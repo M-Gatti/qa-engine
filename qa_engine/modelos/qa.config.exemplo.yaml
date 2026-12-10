@@ -32,6 +32,9 @@ perfis:                         # um processo do Playwright por perfil
     senha_env: QA_DOCENTE_SENHA
     nota: "docente com permissão de relatórios"   # o que a conta tem de especial (aparece no qa perfis)
 
+# navegador:
+#   canal: auto    # auto | chromium (completo) | headless (shell leve) | chrome | msedge; --navegador muda por execução
+
 explorar:                       # qa explorar <tela>: mapa da tela (elementos, links, APIs) e coleção do Postman
   pasta: mapa                   # saída em mapa/<tela>/ (MAPA.md + as 5 últimas execuções)
   fechar: [Pular]               # botões que fecham tour/onboarding antes de mapear (a sobreposição vira um estado)
