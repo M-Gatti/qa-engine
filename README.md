@@ -98,6 +98,10 @@ qa explorar home --perfil aluno,docente --visitar-links
   `api/colecao.postman.json` + `api/ambiente.postman.json`, com um teste por requisição;
 - aponta achados: API com erro, erro no console, link quebrado, clicável sem papel, imagem sem alt.
 
+Navegador: `--navegador auto|chromium|headless|chrome|msedge` (ou `navegador.canal` no `qa.config.yaml`).
+`auto` usa o Chromium completo se ele estiver instalado, senão o headless shell; `headless` é o mais leve;
+`msedge` usa o Edge do Windows, sem download. Vale também para `qa login`, `qa executar` e `qa rodar`.
+
 Saída em `mapa/<tela>/`: `MAPA.md` (resumo por perfil, diferenças entre perfis, mudanças desde a última
 execução) e uma pasta por execução (ficam as 5 últimas). Credencial e dado pessoal saem antes de gravar
 (no navegador e de novo em Python): cabeçalho e parâmetro sensível viram variável (`{{token}}`), e com

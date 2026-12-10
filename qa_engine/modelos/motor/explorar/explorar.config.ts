@@ -27,6 +27,14 @@ function canalPadrao(): string | undefined {
   }
 }
 
+// navegador: auto (padrão) | chromium | headless | chrome | msedge (qa.config.yaml navegador.canal, QA_CANAL ou --navegador)
+function canal(): string | undefined {
+  const c = (run.canal || 'auto').toLowerCase();
+  if (c === 'auto') return canalPadrao();
+  if (c === 'headless') return undefined;
+  return c;
+}
+
 function sessaoDe(p: PerfilRun) {
   if (opcoes.sem_sessao) return {};
   const arquivo = path.join(authDir, `${p.sessao ?? p.nome}.json`);
@@ -44,7 +52,7 @@ export default defineConfig({
   reporter: [['json', { outputFile: path.join(saida, 'relatorio.json') }], ['line']],
   use: {
     baseURL: run.base_url,
-    channel: run.canal || canalPadrao(),
+    channel: canal(),
     viewport: { width: 1366, height: 768 },
     locale: 'pt-BR',
     timezoneId: 'America/Sao_Paulo',
