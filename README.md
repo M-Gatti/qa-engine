@@ -97,6 +97,8 @@ qa explorar home --perfil aluno,docente --visitar-links
 - grava as chamadas de API (método, caminho, status, tempo, forma da resposta) e gera
   `api/colecao.postman.json` + `api/ambiente.postman.json`, com um teste por requisição;
 - aponta achados: API com erro, erro no console, link quebrado, clicável sem papel, imagem sem alt.
+- separa as APIs do app (mesmo domínio do `base_url` ou `explorar.hosts_app`) das de terceiros (telemetria,
+  login, CDN): terceiros ficam numa lista à parte, fora dos achados e da coleção; envio cancelado pelo navegador não é erro.
 
 Navegador: `--navegador auto|chromium|headless|chrome|msedge` (ou `navegador.canal` no `qa.config.yaml`).
 `auto` usa o Chromium completo se ele estiver instalado, senão o headless shell; `headless` é o mais leve;
