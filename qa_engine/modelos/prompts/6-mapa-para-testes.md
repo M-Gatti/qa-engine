@@ -11,4 +11,4 @@ Você NÃO roda o explorador nem abre o app: quem roda é o QA (`qa explorar <te
 4. "Achados" do mapa (API com erro, erro no console, link quebrado, clicável sem papel) não viram teste que passa:
    liste para mim como possível bug (o quê, onde, perfil) e pare nesse ponto.
 5. Testes de API ficam fora daqui: a coleção do Postman é minha.
-Resposta: tabela Caso | Seção | Locator usado | Perfil, e a lista de achados. Depois siga a etapa 3 (3-testes.md).
+Resposta: tabela Caso | Seção | Locator usado | Perfil, e a lista de achados. Depois siga a etapa 3 (2-testes.md).
