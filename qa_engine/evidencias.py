@@ -76,6 +76,7 @@ def _print_final(c) -> Path | None:
 
 def gerar_pdf(cfg: Config, pbi: str, resumo: Resumo, destino: Path, manuais: list[Path], quando: str) -> Path:
     pdf = FPDF(orientation="P", unit="mm", format="A4")
+    pdf.set_producer("")
     pdf.set_auto_page_break(True, margin=15)
     pdf.add_page()
     status = "APROVADO" if resumo.aprovado else "REPROVADO"
@@ -87,7 +88,6 @@ def gerar_pdf(cfg: Config, pbi: str, resumo: Resumo, destino: Path, manuais: lis
         f"Execução: {quando}",
         f"Ambiente: {cfg.base_url}",
         f"Resultado: {status} ({resumo.placar()}, {resumo.duracao_ms / 1000:.0f}s)",
-        "Gerado por qa-engine",
     ):
         pdf.cell(0, 6, _latin1(linha), new_x="LMARGIN", new_y="NEXT")
     pdf.ln(3)
