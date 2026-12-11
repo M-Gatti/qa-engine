@@ -96,8 +96,10 @@ def montar(cfg: Config, pbi: str, task: int, cli: AdoCliente | None = None) -> P
     if arquivos and not [a for a in arquivos if a["acao"] == "anexar"]:
         bloqueios.append("todos os arquivos já estão anexados nesta Task")
 
-    modelo = ado.get("comentario", "Evidências de QA da PBI {pbi} anexadas ({n} arquivo(s)). Gerado por qa-engine.")
-    comentario = modelo.format(pbi=pbi, n=len([a for a in arquivos if a["acao"] == "anexar"]))
+    modelo = ado.get("comentario", "Evidências de QA da PBI {pbi} anexadas ({n} arquivo(s)).")
+    comentario = (modelo or "").format(pbi=pbi, n=len([a for a in arquivos if a["acao"] == "anexar"]))
+    if any(x in comentario.lower() for x in ("qa-engine", "harness", "automa")):
+        avisos.append("o comentário cita a ferramenta; ajuste ado.comentario no qa.config.yaml")
     return Plano(pbi, int(task), tipo, titulo, arquivos, comentario, bloqueios, avisos)
 
 
@@ -119,7 +121,7 @@ def gravar(cfg: Config, plano: Plano) -> tuple[Path, Path]:
     linhas += ["", "| Arquivo | Tamanho | Ação |", "|---|---|---|"]
     for a in plano.arquivos:
         linhas.append(f"| {a['nome']} | {a['bytes'] / 1048576:.2f} MB | {a['acao']} |")
-    linhas += ["", f"Comentário na Task: {plano.comentario}", "",
+    linhas += ["", f"Comentário na Task: {plano.comentario or '(nenhum)'}", "",
                f"Para aplicar: `qa aplicar {plano.pbi} --hash {plano.hash}`"]
     md.write_text("\n".join(linhas) + "\n", encoding="utf-8")
     return js, md

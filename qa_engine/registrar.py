@@ -114,7 +114,7 @@ def montar(cfg: Config, pbi: str, cli: AdoTestPlans) -> dict:
                       "arquivos": [{"caminho": str(a), "nome": a.name, "bytes": a.stat().st_size, "sha256": _sha(a)}
                                    for a in arquivos]})
     conteudo = {"pbi": pbi, "plano_id": cli.plano_id, "execucao": pasta.name,
-                "nome": tp.get("nome_execucao", "Execução automatizada {pbi} {data}").format(
+                "nome": tp.get("nome_execucao", "Execução de QA {pbi} {data}").format(
                     pbi=pbi, data=datetime.strptime(pasta.name, "%Y%m%d-%H%M%S").strftime("%d/%m/%Y %H:%M")),
                 "itens": [{k: (v if k != "arquivos" else [{x: a[x] for x in ("nome", "bytes", "sha256")} for a in v])
                            for k, v in i.items()} for i in itens]}

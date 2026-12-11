@@ -152,6 +152,6 @@ def gravar_resumo(cfg: Config, linhas: list[str], dados: dict) -> tuple[Path, Pa
         "h1{font-size:1.3rem}</style>"
         f"<h1>{html.escape(linhas[0])}</h1><ul>{itens}</ul>"
         + (f"<h2>Evidências</h2><ul>{''.join(evid)}</ul>" if evid else "")
-        + f"<p><small>Gerado por qa-engine em {datetime.now():%d/%m/%Y %H:%M}</small></p></html>",
+        + f"<p><small>Gerado em {datetime.now():%d/%m/%Y %H:%M}</small></p></html>",
         encoding="utf-8")
     return md, h
