@@ -62,4 +62,4 @@ ado:
   tipo_task: Task               # só anexa em work item deste tipo
   prefixo_titulo: "[QA]"        # e cujo título comece assim (vazio = não confere)
   limite_anexo_mb: 60           # conferir o limite da organização
-  comentario: "Evidências de QA da PBI {pbi} anexadas ({n} arquivo(s)). Gerado por qa-engine."
+  comentario: "Evidências de QA da PBI {pbi} anexadas ({n} arquivo(s))."  # "" = não comenta na Task
