@@ -9,7 +9,7 @@ from pathlib import Path
 
 from fpdf import FPDF
 
-from .config import Config
+from .config import ErroConfig, Config
 from .relatorio import Caso, Resumo
 
 EXT_MANUAIS = {".mp4", ".mov", ".webm", ".mkv", ".png", ".jpg", ".jpeg", ".pdf"}
@@ -66,6 +66,13 @@ def _latin1(txt: str) -> str:
     return (txt or "").replace("›", ">").replace("–", "-").replace("—", "-").encode("latin-1", "replace").decode("latin-1")
 
 
+def _print_final(c) -> Path | None:
+    """O print "estado final" do caso; senão o último print que o Playwright anexou."""
+    prints = [Path(p) for p in c.prints if Path(p).exists()]
+    finais = [p for p in prints if p.stem.startswith("estado-final")]
+    return (finais or prints or [None])[-1]
+
+
 def gerar_pdf(cfg: Config, pbi: str, resumo: Resumo, destino: Path, manuais: list[Path], quando: str) -> Path:
     pdf = FPDF(orientation="P", unit="mm", format="A4")
     pdf.set_auto_page_break(True, margin=15)
@@ -102,6 +109,21 @@ def gerar_pdf(cfg: Config, pbi: str, resumo: Resumo, destino: Path, manuais: lis
                 linha.cell(_latin1(c.status))
                 linha.cell(f"{c.duracao_ms / 1000:.1f}s")
         pdf.ln(2)
+    # print do estado final de cada caso (a fixture do motor tira ao terminar): a prova que dá para ler
+    com_print = [(perfil, c, _print_final(c)) for perfil, casos in resumo.por_perfil().items() for c in casos]
+    com_print = [x for x in com_print if x[2]]
+    if com_print:
+        for perfil, c, img in com_print:
+            pdf.add_page()
+            titulo = c.titulo[len(comum):] if comum else c.titulo
+            pdf.set_font("Helvetica", "B", 11)
+            pdf.multi_cell(0, 6, _latin1(f"{titulo}  [{perfil}] - {c.status}"), new_x="LMARGIN", new_y="NEXT")
+            pdf.ln(1)
+            try:
+                pdf.image(str(img), w=pdf.epw)
+            except Exception:  # noqa: BLE001 - imagem ilegível não derruba o PDF
+                pdf.set_font("Helvetica", "", 9)
+                pdf.cell(0, 5, _latin1(f"(print ilegível: {img.name})"), new_x="LMARGIN", new_y="NEXT")
     if manuais:
         pdf.set_font("Helvetica", "B", 12)
         pdf.cell(0, 8, "Evidências manuais", new_x="LMARGIN", new_y="NEXT")
@@ -117,7 +139,12 @@ def gerar(cfg: Config, pbi: str, pasta_execucao: Path, resumo: Resumo) -> tuple[
     """Gera tudo em saida/<pbi>/evidencias/ (limpa a pasta antes). Devolve pasta, arquivos e avisos."""
     destino = cfg.dir_pbi(pbi) / "evidencias"
     if destino.exists():
-        shutil.rmtree(destino)
+        try:
+            shutil.rmtree(destino)
+        except PermissionError as e:
+            preso = getattr(e, "filename", "") or str(destino)
+            raise ErroConfig(f"a pasta de evidências está em uso ({Path(preso).name}): feche o PDF, o vídeo, a janela "
+                             f"do Explorador e terminais abertos nela, e rode de novo") from None
     destino.mkdir(parents=True)
     avisos: list[str] = []
     # o carimbo da execução no nome deixa anexar uma execução nova na mesma Task sem colidir
