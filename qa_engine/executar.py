@@ -65,6 +65,8 @@ def _qa_run(cfg: Config, modo: str, perfis: list[Perfil], saida: Path, pbi: str 
             "pasta_testes": cfg.pasta_testes,
             "auth_dir": str(cfg.dir_auth),
             "tentativas": cfg.tentativas,
+            "evidencias": {"ritmo_ms": cfg.evidencia_ritmo_ms, "pausa_final_ms": cfg.evidencia_pausa_final_ms,
+                           "legenda": cfg.evidencia_legenda},
         }
     )
 

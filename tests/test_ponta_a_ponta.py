@@ -61,6 +61,9 @@ def test_ponta_a_ponta(tmp_path):
         assert len(evid) == 4 and "ios-appLive.mp4" in evid
         assert any(re.fullmatch(r"DEMO-1_web_aluno_\d{8}-\d{4}\.webm", n) for n in evid)
         assert any(re.fullmatch(r"DEMO-1_resumo_\d{8}-\d{4}\.pdf", n) for n in evid)
+        # 0.6.6: o PDF traz o print do estado final de cada caso (a fixture tira ao terminar)
+        pdf = next(p for p in (projeto / "saida/DEMO-1/evidencias").iterdir() if p.suffix == ".pdf")
+        assert b"/Subtype /Image" in pdf.read_bytes()
 
         assert (projeto / "saida/DEMO-1/historico.jsonl").read_text(encoding="utf-8").count("\n") == 5
         cod, out = qa(projeto, "resumo")
