@@ -67,7 +67,8 @@ def montar(cfg: Config, pbi: str, task: int, cli: AdoCliente | None = None) -> P
     bloqueios: list[str] = []
     avisos: list[str] = []
 
-    arquivos_locais = sorted(p for p in pasta.glob("*") if p.is_file()) if pasta.exists() else []
+    from .evidencias import arquivos_atuais
+    arquivos_locais = sorted(arquivos_atuais(pasta))
     if not arquivos_locais:
         bloqueios.append(f"nenhuma evidência em {pasta.relative_to(cfg.raiz).as_posix()}: rode qa evidencias {pbi}")
     if any("_REPROVADO" in p.name for p in arquivos_locais):

@@ -1,6 +1,7 @@
 """Evidência por PBI: 1 vídeo por perfil, arquivos manuais do mobile e 1 PDF de resumo."""
 from __future__ import annotations
 
+import json
 import re
 import shutil
 import subprocess
@@ -9,7 +10,7 @@ from pathlib import Path
 
 from fpdf import FPDF
 
-from .config import ErroConfig, Config
+from .config import Config
 from .relatorio import Caso, Resumo
 
 EXT_MANUAIS = {".mp4", ".mov", ".webm", ".mkv", ".png", ".jpg", ".jpeg", ".pdf"}
@@ -135,18 +136,57 @@ def gerar_pdf(cfg: Config, pbi: str, resumo: Resumo, destino: Path, manuais: lis
     return destino
 
 
+MANIFESTO = ".atual.json"  # quais arquivos são desta geração (o resto é sobra que o Windows não deixou apagar)
+
+
+def esvaziar(destino: Path) -> list[str]:
+    """Esvazia a pasta sem apagar a pasta em si (o Windows trava a pasta se um terminal, o Explorador ou um player
+    estiver nela). Arquivo preso vai para _antigos/; se nem isso der, fica e é ignorado pelo manifesto."""
+    carimbo = datetime.now().strftime("%Y%m%d-%H%M%S")
+    antigos = destino / "_antigos"
+    if antigos.exists():
+        shutil.rmtree(antigos, ignore_errors=True)
+    presos: list[str] = []
+    for item in list(destino.iterdir()):
+        if item.name == "_antigos":
+            continue
+        try:
+            if item.is_dir():
+                shutil.rmtree(item)
+            else:
+                item.unlink()
+        except OSError:
+            try:
+                antigos.mkdir(exist_ok=True)
+                item.replace(antigos / f"{carimbo}-{item.name}")
+            except OSError:
+                presos.append(item.name)
+    return presos
+
+
+def arquivos_atuais(pasta: Path) -> list[Path]:
+    """Evidências da última geração: as do manifesto; sem manifesto (versão antiga), todos os arquivos visíveis."""
+    if not pasta.exists():
+        return []
+    man = pasta / MANIFESTO
+    if man.exists():
+        try:
+            nomes = json.loads(man.read_text(encoding="utf-8")).get("arquivos", [])
+            return [pasta / n for n in nomes if (pasta / n).is_file()]
+        except (OSError, ValueError):
+            pass
+    return sorted(p for p in pasta.glob("*") if p.is_file() and not p.name.startswith((".", "_")))
+
+
 def gerar(cfg: Config, pbi: str, pasta_execucao: Path, resumo: Resumo) -> tuple[Path, list[Path], list[str]]:
     """Gera tudo em saida/<pbi>/evidencias/ (limpa a pasta antes). Devolve pasta, arquivos e avisos."""
     destino = cfg.dir_pbi(pbi) / "evidencias"
-    if destino.exists():
-        try:
-            shutil.rmtree(destino)
-        except PermissionError as e:
-            preso = getattr(e, "filename", "") or str(destino)
-            raise ErroConfig(f"a pasta de evidências está em uso ({Path(preso).name}): feche o PDF, o vídeo, a janela "
-                             f"do Explorador e terminais abertos nela, e rode de novo") from None
-    destino.mkdir(parents=True)
+    destino.mkdir(parents=True, exist_ok=True)
     avisos: list[str] = []
+    presos = esvaziar(destino)
+    if presos:
+        avisos.append(f"{len(presos)} arquivo(s) antigo(s) presos por outro programa ficaram na pasta "
+                      f"(não entram no plano): {', '.join(presos[:3])}")
     # o carimbo da execução no nome deixa anexar uma execução nova na mesma Task sem colidir
     carimbo = pasta_execucao.name[:13]  # AAAAMMDD-HHMM
     sufixo = f"_{carimbo}" + ("" if resumo.aprovado else "_REPROVADO")
@@ -174,4 +214,7 @@ def gerar(cfg: Config, pbi: str, pasta_execucao: Path, resumo: Resumo) -> tuple[
 
     quando = datetime.strptime(pasta_execucao.name, "%Y%m%d-%H%M%S").strftime("%d/%m/%Y %H:%M")
     pdf = gerar_pdf(cfg, pbi, resumo, destino / f"{nome_seguro(pbi)}_resumo{sufixo}.pdf", manuais, quando)
-    return destino, [pdf, *arquivos, *manuais], avisos
+    todos = [pdf, *arquivos, *manuais]
+    (destino / MANIFESTO).write_text(json.dumps({"execucao": pasta_execucao.name, "arquivos": [p.name for p in todos]},
+                                                ensure_ascii=False, indent=1), encoding="utf-8")
+    return destino, todos, avisos

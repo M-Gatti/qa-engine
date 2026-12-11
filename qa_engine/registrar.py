@@ -73,7 +73,8 @@ def montar(cfg: Config, pbi: str, cli: AdoTestPlans) -> dict:
         raise ErroConfig(f"sem execução de {pbi}: rode qa executar {pbi}")
     resumo = rl.ler(pasta / "relatorio.json")
     mapa = carregar_mapa(cfg, pbi)
-    pdfs = sorted((cfg.dir_pbi(pbi) / "evidencias").glob("*.pdf")) if (cfg.dir_pbi(pbi) / "evidencias").exists() else []
+    from .evidencias import arquivos_atuais
+    pdfs = sorted(p for p in arquivos_atuais(cfg.dir_pbi(pbi) / "evidencias") if p.suffix == ".pdf")
 
     por_caso: dict[str, list] = {}
     sem_id = []
