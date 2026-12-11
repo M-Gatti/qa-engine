@@ -44,17 +44,33 @@ def test_pdf_com_print_do_estado_final(tmp_path):
     assert b"/Subtype /Image" in dados
 
 
-def test_pasta_de_evidencia_em_uso_da_erro_claro(tmp_path, monkeypatch):
+def test_pasta_presa_nao_trava_e_sobra_fica_fora_do_plano(tmp_path, monkeypatch):
     cfg = _cfg(tmp_path)
-    (cfg.dir_pbi("23996") / "evidencias").mkdir(parents=True)
+    pasta = cfg.dir_pbi("23996") / "evidencias"
+    pasta.mkdir(parents=True)
+    (pasta / "23996_resumo_20261211-1100.pdf").write_bytes(b"velho")
+    (pasta / "23996_web_docente_20261211-1100.webm").write_bytes(b"preso")
+    real_unlink, real_replace = Path.unlink, Path.replace
 
-    def preso(*a, **k):
-        raise PermissionError(13, "Acesso negado", str(cfg.dir_pbi("23996") / "evidencias" / "x.pdf"))
-    monkeypatch.setattr(shutil, "rmtree", preso)
-    pasta = tmp_path / "20261211-112115"
-    pasta.mkdir()
-    with pytest.raises(ErroConfig, match="em uso .*x.pdf"):
-        ev.gerar(cfg, "23996", pasta, Resumo(casos=[], duracao_ms=0))
+    def unlink(self, *a, **k):
+        if self.name.endswith(".webm"):
+            raise PermissionError(13, "em uso", str(self))
+        return real_unlink(self, *a, **k)
+
+    def replace(self, alvo):
+        if self.name.endswith(".webm"):
+            raise PermissionError(13, "em uso", str(self))
+        return real_replace(self, alvo)
+    monkeypatch.setattr(Path, "unlink", unlink)
+    monkeypatch.setattr(Path, "replace", replace)
+    monkeypatch.setattr(ev, "gerar_pdf", lambda cfg, pbi, r, destino, m, q: (destino.write_bytes(b"novo"), destino)[1])
+    execucao = tmp_path / "20261211-142440"
+    execucao.mkdir()
+    _, arquivos, avisos = ev.gerar(cfg, "23996", execucao, Resumo(casos=[], duracao_ms=0))
+    assert any("presos" in a for a in avisos)
+    atuais = [p.name for p in ev.arquivos_atuais(pasta)]
+    assert atuais == [arquivos[0].name] and "20261211-1100" not in " ".join(atuais)
+    assert (pasta / "23996_web_docente_20261211-1100.webm").exists()  # ficou, mas fora do plano
 
 
 def test_categoria_ignora_nome_do_seletor():
