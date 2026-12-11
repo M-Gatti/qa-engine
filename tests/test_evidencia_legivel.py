@@ -61,3 +61,11 @@ def test_categoria_ignora_nome_do_seletor():
     from qa_engine.analise import categorizar
     erro = "Error: expect(locator).toBeVisible() failed\nLocator: getByTestId('login-message-primary')\nError: element(s) not found"
     assert categorizar(erro) == "elemento não encontrado"
+
+
+def test_destacar_nao_derruba_o_caso():
+    ts = (Path(__file__).resolve().parents[1] / "qa_engine/modelos/motor/interacao.ts").read_text(encoding="utf-8")
+    corpo = ts[ts.index("export async function destacar"):ts.index("export async function clicarVisivel")]
+    assert "catch" in corpo and "timeout: 10_000" in corpo and ".first()" in corpo
+    fx = (Path(__file__).resolve().parents[1] / "qa_engine/modelos/motor/fixtures.ts").read_text(encoding="utf-8")
+    assert "info.setTimeout(info.timeout * 2)" in fx
