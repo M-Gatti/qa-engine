@@ -55,6 +55,10 @@ class Config:
     sessao_validade_horas: float = 8
     canal: str = ""
     video: str = "webm"
+    # vídeo de evidência legível: ritmo das ações, pausa no estado final (com print) e legenda do caso
+    evidencia_ritmo_ms: int = 300
+    evidencia_pausa_final_ms: int = 2500
+    evidencia_legenda: bool = True
     pasta_manual: str = "evidencias-manuais"
     ado: dict = field(default_factory=dict)
     env: dict = field(default_factory=dict)
@@ -164,6 +168,9 @@ def carregar(raiz: Path | None = None) -> Config:
         sessao_validade_horas=float(bruto.get("sessao_validade_horas", 8)),
         canal=validar_canal(os.environ.get("QA_CANAL") or nav.get("canal", "") or ""),
         video=evid.get("video", "webm"),
+        evidencia_ritmo_ms=int(evid.get("ritmo_ms", 300)),
+        evidencia_pausa_final_ms=int(evid.get("pausa_final_ms", 2500)),
+        evidencia_legenda=bool(evid.get("legenda", True)),
         pasta_manual=evid.get("pasta_manual", "evidencias-manuais"),
         ado=bruto.get("ado") or {},
         env=env,
