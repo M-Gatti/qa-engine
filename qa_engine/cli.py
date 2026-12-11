@@ -6,6 +6,7 @@ import argparse
 import json
 import sys
 import time
+from datetime import datetime
 from pathlib import Path
 
 from . import __version__
@@ -19,16 +20,19 @@ from . import revisao as rv
 from .ado import ErroApi, ErroTrava
 from .config import ErroConfig, carregar
 
-MODELO_TESTE = """// PBI {pbi}: testes web. Roda em todos os perfis do qa.config.yaml (um projeto por perfil).
-// Nome do teste = ID do caso + título (ex.: 'CT-01 Exibe a agenda do dia').
-// Use "perfil" para variar o esperado por perfil. Ajudas: destacar, clicarVisivel, verNaSecao.
+MODELO_TESTE = """// PBI {pbi}: os mesmos casos em todos os perfis; só o esperado muda, em ESPERADO.
+// Nome do teste = ID do caso + título. Cada caso cita os CAs/RGNs que cobre (casos.md).
 import {{ test, expect }} from '../../.qa/motor/fixtures';
 import {{ clicarVisivel, verNaSecao, pausaFinal }} from '../../.qa/motor/interacao';
 
+const ESPERADO: Record<string, Record<string, string>> = {{
+{esperado}}};
+
 test.describe('PBI {pbi}', () => {{
   test('CT-01 <título do caso>', async ({{ page, perfil }}) => {{
+    const e = ESPERADO[perfil];
     await page.goto('/');
-    // passos do caso
+    // passos do caso; confira com e.<chave>
     await pausaFinal(page);
   }});
 }});
@@ -69,10 +73,31 @@ def cmd_novo(a) -> int:
     if modelo_projeto.exists():
         arq.write_text(modelo_projeto.read_text(encoding="utf-8").replace("{pbi}", a.pbi), encoding="utf-8")
     else:
-        arq.write_text(MODELO_TESTE.format(pbi=a.pbi), encoding="utf-8")
+        nomes = a.perfis.split(",") if a.perfis else [p.nome for p in cfg.perfis]
+        esperado = "".join(f"  '{n}': {{}},\n" for n in nomes)
+        arq.write_text(MODELO_TESTE.format(pbi=a.pbi, esperado=esperado), encoding="utf-8")
+    if a.perfis:
+        (pasta / ex.ARQUIVO_FILTRO).write_text(f"perfis: [{a.perfis}]\n", encoding="utf-8")
     (cfg.raiz / cfg.pasta_manual / a.pbi).mkdir(parents=True, exist_ok=True)
     print(f"criado: {ex._rel(cfg, arq)}")
     print(f"vídeos manuais do mobile vão em: {cfg.pasta_manual}/{a.pbi}/")
+    print(f"Cursor, chat novo: @.qa/prompts/1-pbi.md PBI {a.pbi}  (depois do aprovado: @.qa/prompts/2-testes.md PBI {a.pbi})")
+    return 0
+
+
+def cmd_custo(a) -> int:
+    """Custo por PBI em <pasta_testes>/custo.csv: data;pbi;prompts;tokens;minutos."""
+    cfg = carregar()
+    arq = cfg.raiz / cfg.pasta_testes / "custo.csv"
+    if a.prompts is not None:
+        novo = not arq.exists()
+        with arq.open("a", encoding="utf-8") as f:
+            f.write(("data;pbi;prompts;tokens;minutos\n" if novo else "")
+                    + f"{datetime.now():%Y-%m-%d};{a.pbi};{a.prompts};{a.tokens};{a.minutos}\n")
+    linhas = [l.split(";") for l in arq.read_text(encoding="utf-8").splitlines()[1:]] if arq.exists() else []
+    for l in linhas:
+        if l[1] == a.pbi or a.pbi == "todas":
+            print(f"{l[0]}  PBI {l[1]}: {l[2]} prompt(s), {l[3]} tokens, {l[4]} min")
     return 0
 
 
@@ -368,9 +393,16 @@ def montar_parser() -> argparse.ArgumentParser:
     s.add_argument("--navegador", choices=["auto", "chromium", "headless", "chrome", "msedge"], help="navegador: auto, chromium (completo), headless (shell leve), chrome ou msedge (sobrepõe navegador.canal)")
     s.set_defaults(f=cmd_login)
 
-    s = sub.add_parser("novo", help="cria testes/<pbi>/ com o modelo")
+    s = sub.add_parser("novo", aliases=["nova"], help="cria testes/<pbi>/ com o modelo (mesmos casos em todos os perfis)")
     s.add_argument("pbi")
+    s.add_argument("--perfis", help="perfis do escopo da PBI, separados por vírgula (grava perfis.yaml)")
     s.set_defaults(f=cmd_novo)
+    s = sub.add_parser("custo", help="registra e mostra o custo da PBI (prompts, tokens, minutos)")
+    s.add_argument("pbi", help='número da PBI ou "todas"')
+    s.add_argument("prompts", nargs="?", type=int)
+    s.add_argument("tokens", nargs="?", default="")
+    s.add_argument("minutos", nargs="?", default="")
+    s.set_defaults(f=cmd_custo)
 
     s = sub.add_parser("executar", help="roda os testes da PBI em todos os perfis")
     s.add_argument("pbi")

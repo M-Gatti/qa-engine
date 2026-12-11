@@ -344,3 +344,13 @@ def test_setup_sem_regra_do_cursor(tmp_path):
     (tmp_path / "qa.config.yaml").write_text("regra_cursor: false\nbase_url: http://x\nperfis: [a]\n", encoding="utf-8")
     copiar_modelos(tmp_path)
     assert not (tmp_path / ".cursor/rules/qa.mdc").exists() and (tmp_path / ".vscode/tasks.json").exists()
+
+
+def test_nova_mesmos_casos_por_perfil_e_custo(projeto, capsys):
+    assert cli.main(["nova", "P8", "--perfis", "a,b"]) == 0
+    spec = (projeto / "testes/P8/P8.spec.ts").read_text(encoding="utf-8")
+    assert "'a': {}," in spec and "'b': {}," in spec and "ESPERADO[perfil]" in spec
+    assert (projeto / "testes/P8/perfis.yaml").read_text(encoding="utf-8") == "perfis: [a,b]\n"
+    assert "1-pbi.md" in capsys.readouterr().out
+    assert cli.main(["custo", "P8", "2", "40000", "25"]) == 0
+    assert "PBI P8: 2 prompt(s), 40000 tokens, 25 min" in capsys.readouterr().out

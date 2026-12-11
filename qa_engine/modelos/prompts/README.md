@@ -6,14 +6,12 @@ As regras que valem em todo chat estão em .cursor/rules/qa-motor.mdc e em .qa/R
 Uso: chat novo por etapa, digitando só `@.qa/prompts/<arquivo> PBI <número>`.
 Ligue no chat apenas o MCP que a etapa pede; desligue ao terminar.
 
-| Etapa | Prompt | Modelo | MCP | Alvo de gasto |
-|---|---|---|---|---|
-| 1. Ler a PBI e dúvidas | 1-ler-pbi.md | Grok 4.7 High | Azure DevOps ou contexto-board | 0,5% |
-| 2. Casos de teste | 2-casos.md | Grok 4.7 High | contexto-board (se precisar) | 0,7% |
-| 2b. Casos e testes a partir do mapa | 6-mapa-para-testes.md | Fast (Medium) | nenhum | 0,5% |
-| 3. Testes web | 3-testes.md | Fast (Medium) | nenhum | 1,0% |
-| 3b. Corrigir falha | 4-corrigir-falha.md | Fast (Medium) | nenhum | dentro da etapa 3 |
-| 4. Plano e anexo | 5-aprovar-plano.md (ou os botões, 0%) | Fast (Low) | nenhum | 0,3% |
+| Etapa | Prompt | Modelo | MCP |
+|---|---|---|---|
+| 1. PBI → casos (leitura conjunta CA×RGN) e dúvidas | 1-pbi.md | Grok 4.7 High | Azure DevOps ou contexto-board |
+| 2. Testes, rodar e corrigir (até 2 rodadas) | 2-testes.md | Fast (Medium) | nenhum |
+| 2b. Casos e testes a partir do mapa | 6-mapa-para-testes.md | Fast (Medium) | nenhum |
+| Plano e anexo | 5-aprovar-plano.md (ou os botões, 0%) | Fast (Low) | nenhum |
 
-Antes da etapa 1: `qa perfis` (contas e sessões) e `qa novo <pbi>`, sem IA. Tela nova: `qa explorar <tela>` (sem IA) antes da etapa 2b.
-Sem IA: `QA: rodar`, `QA: evidências`, `QA: plano`, `QA: aplicar` em Terminal > Run Task, ou os .bat em botoes/.
+Sem IA, antes: `qa perfis` e `qa novo <pbi> --perfis a,b,c` (mesmos casos para todos; o esperado por perfil fica em ESPERADO no spec). Tela nova: `qa explorar <tela>`.
+Sem IA, depois: `qa rodar <pbi>`, `qa plano`, `qa aplicar`. Ao fechar: `qa custo <pbi> <prompts> <tokens> <minutos>` (meta: 2 prompts).
