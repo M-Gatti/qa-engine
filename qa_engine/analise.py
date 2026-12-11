@@ -24,11 +24,16 @@ CATEGORIAS: list[tuple[str, re.Pattern]] = [
 ]
 
 
+# nomes de seletor e trechos de código não dizem o tipo do erro ("login-message-primary" não é falha de login)
+_SELETORES = re.compile(r"(getBy\w+|locator\(|Locator:)[^\n]*|data-testid=[^\s]+")
+
+
 def categorizar(erro: str) -> str:
     if not erro:
         return "outro"
+    sem_seletor = _SELETORES.sub(" ", erro)
     for nome, padrao in CATEGORIAS:
-        if padrao.search(erro):
+        if padrao.search(sem_seletor):
             return nome
     return "outro"
 

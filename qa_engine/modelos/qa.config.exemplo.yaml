@@ -48,7 +48,10 @@ explorar:                       # qa explorar <tela>: mapa da tela (elementos, l
           clicar: Conhecer o portal
 
 evidencias:
-  video: webm                   # webm (rápido, sem recodificar) ou mp4
+  video: webm
+  ritmo_ms: 300          # cada ação espera isso no vídeo (0 = velocidade normal)
+  pausa_final_ms: 2500   # segura o estado final de cada caso e tira o print que vai no PDF
+  legenda: true          # faixa no rodapé do vídeo: PBI, caso e perfil                   # webm (rápido, sem recodificar) ou mp4
   pasta_manual: evidencias-manuais   # vídeos do mobile em evidencias-manuais/<pbi>/
 
 ado:
