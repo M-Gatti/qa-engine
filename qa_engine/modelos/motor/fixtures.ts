@@ -63,6 +63,8 @@ export const test = base.extend<{ perfil: string }>({
     await use(context);
   },
   page: async ({ page }, use, info) => {
+    // o ritmo deixa cada ação mais lenta: dobra o tempo limite do caso para não virar "tempo esgotado"
+    if (GRAVANDO && EV.ritmo_ms > 0 && info.timeout > 0) info.setTimeout(info.timeout * 2);
     await use(page);
     if (!GRAVANDO || EV.pausa_final_ms <= 0 || page.isClosed()) return;
     try {
