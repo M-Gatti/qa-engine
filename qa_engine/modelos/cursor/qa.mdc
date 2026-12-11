@@ -7,4 +7,4 @@ alwaysApply: true
 - Casos de teste: <arquivo do padrão de casos e script de publicação>
 - Padrão de teste: testes/<pbi>/<pbi>.spec.ts, import de ../../.qa/motor/fixtures e ../../.qa/motor/interacao; nome do teste = ID do caso + título; perfil pela fixture "perfil".
 - Casos por perfil: testes/<pbi>/perfis.yaml.
-- Resumo da PBI: testes/<pbi>/PBI.md (escrito no prompt 1, lido nos seguintes).
+- Resumo da PBI: testes/<pbi>/PBI.md (escrito no prompt 1-pbi, lido no 2-testes).
