@@ -143,7 +143,8 @@ def gravar_resumo(cfg: Config, linhas: list[str], dados: dict) -> tuple[Path, Pa
     evid = []
     for pbi in dados.get("pbis", []):
         pasta = cfg.dir_pbi(pbi) / "evidencias"
-        for f in sorted(pasta.glob("*")) if pasta.exists() else []:
+        from .evidencias import arquivos_atuais
+        for f in arquivos_atuais(pasta):
             evid.append(f'<li><a href="{html.escape(pbi)}/evidencias/{html.escape(f.name)}">{html.escape(f.name)}</a></li>')
     h.write_text(
         "<!doctype html><html lang='pt-BR'><meta charset='utf-8'><title>qa resumo</title>"

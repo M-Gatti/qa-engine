@@ -207,7 +207,8 @@ def cmd_status(a) -> int:
     else:
         print("  última execução: nenhuma")
     evd = cfg.dir_pbi(a.pbi) / "evidencias"
-    n = len([f for f in evd.glob('*') if f.is_file()]) if evd.exists() else 0
+    from .evidencias import arquivos_atuais
+    n = len(arquivos_atuais(evd))
     print(f"  evidências: {n} arquivo(s)")
     pj = cfg.dir_pbi(a.pbi) / "plano.json"
     if pj.exists():

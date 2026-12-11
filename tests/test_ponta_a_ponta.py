@@ -57,7 +57,7 @@ def test_ponta_a_ponta(tmp_path):
         cod, out = qa(projeto, "rodar", "DEMO-1")
         assert cod == 0, out
         assert "APROVADO | 5/5" in out  # aluno sem CT-03 (perfis.yaml)
-        evid = sorted(p.name for p in (projeto / "saida/DEMO-1/evidencias").iterdir())
+        evid = sorted(p.name for p in (projeto / "saida/DEMO-1/evidencias").iterdir() if not p.name.startswith((".", "_")))
         assert len(evid) == 4 and "ios-appLive.mp4" in evid
         assert any(re.fullmatch(r"DEMO-1_web_aluno_\d{8}-\d{4}\.webm", n) for n in evid)
         assert any(re.fullmatch(r"DEMO-1_resumo_\d{8}-\d{4}\.pdf", n) for n in evid)
