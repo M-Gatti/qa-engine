@@ -67,11 +67,12 @@ def _latin1(txt: str) -> str:
     return (txt or "").replace("›", ">").replace("–", "-").replace("—", "-").encode("latin-1", "replace").decode("latin-1")
 
 
-def _print_final(c) -> Path | None:
-    """O print "estado final" do caso; senão o último print que o Playwright anexou."""
+def _prints_caso(c) -> list[Path]:
+    """Os prints destacados do caso (evidencia-N, tirados ao destacar); senão o estado final; senão o último."""
     prints = [Path(p) for p in c.prints if Path(p).exists()]
+    destacados = sorted((p for p in prints if p.stem.startswith("evidencia-")), key=lambda p: p.stem)
     finais = [p for p in prints if p.stem.startswith("estado-final")]
-    return (finais or prints or [None])[-1]
+    return destacados or finais[-1:] or prints[-1:]
 
 
 def gerar_pdf(cfg: Config, pbi: str, resumo: Resumo, destino: Path, manuais: list[Path], quando: str) -> Path:
@@ -111,17 +112,17 @@ def gerar_pdf(cfg: Config, pbi: str, resumo: Resumo, destino: Path, manuais: lis
                 linha.cell(f"{c.duracao_ms / 1000:.1f}s")
         pdf.ln(2)
     # print do estado final de cada caso (a fixture do motor tira ao terminar): a prova que dá para ler
-    com_print = [(perfil, c, _print_final(c)) for perfil, casos in resumo.por_perfil().items() for c in casos]
-    com_print = [x for x in com_print if x[2]]
-    if com_print:
-        for perfil, c, img in com_print:
-            pdf.add_page()
-            titulo = c.titulo[len(comum):] if comum else c.titulo
-            pdf.set_font("Helvetica", "B", 11)
-            pdf.multi_cell(0, 6, _latin1(f"{titulo}  [{perfil}] - {c.status}"), new_x="LMARGIN", new_y="NEXT")
-            pdf.ln(1)
+    com_print = [(perfil, c, _prints_caso(c)) for perfil, casos in resumo.por_perfil().items() for c in casos]
+    for perfil, c, imgs in (x for x in com_print if x[2]):
+        pdf.add_page()
+        titulo = c.titulo[len(comum):] if comum else c.titulo
+        pdf.set_font("Helvetica", "B", 11)
+        pdf.multi_cell(0, 6, _latin1(f"{titulo}  [{perfil}] - {c.status}"), new_x="LMARGIN", new_y="NEXT")
+        pdf.ln(1)
+        for img in imgs:
             try:
-                pdf.image(str(img), w=pdf.epw)
+                pdf.image(str(img), w=pdf.epw * 0.85, x=pdf.l_margin + pdf.epw * 0.075)
+                pdf.ln(2)
             except Exception:  # noqa: BLE001 - imagem ilegível não derruba o PDF
                 pdf.set_font("Helvetica", "", 9)
                 pdf.cell(0, 5, _latin1(f"(print ilegível: {img.name})"), new_x="LMARGIN", new_y="NEXT")

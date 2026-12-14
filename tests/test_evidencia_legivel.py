@@ -85,3 +85,14 @@ def test_destacar_nao_derruba_o_caso():
     assert "catch" in corpo and "timeout: 10_000" in corpo and ".first()" in corpo
     fx = (Path(__file__).resolve().parents[1] / "qa_engine/modelos/motor/fixtures.ts").read_text(encoding="utf-8")
     assert "info.setTimeout(info.timeout * 2)" in fx
+
+
+def test_pdf_usa_prints_destacados(tmp_path):
+    from types import SimpleNamespace
+    from qa_engine.evidencias import _prints_caso
+    for n in ("estado-final.png", "evidencia-2.png", "evidencia-1.png", "test-finished-1.png"):
+        (tmp_path / n).write_bytes(b"x")
+    c = SimpleNamespace(prints=[str(tmp_path / n) for n in ("test-finished-1.png", "evidencia-2.png", "estado-final.png", "evidencia-1.png")])
+    assert [p.name for p in _prints_caso(c)] == ["evidencia-1.png", "evidencia-2.png"]
+    c.prints = [str(tmp_path / "test-finished-1.png"), str(tmp_path / "estado-final.png")]
+    assert [p.name for p in _prints_caso(c)] == ["estado-final.png"]
