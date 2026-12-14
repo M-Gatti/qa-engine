@@ -1,3 +1,3 @@
 """qa-engine: um comando por etapa de QA, resumo curto na tela, detalhe em arquivo."""
 
-__version__ = "0.7.1"
+__version__ = "0.7.2"
