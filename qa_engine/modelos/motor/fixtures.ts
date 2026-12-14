@@ -66,7 +66,8 @@ export const test = base.extend<{ perfil: string }>({
     // o ritmo deixa cada ação mais lenta: dobra o tempo limite do caso para não virar "tempo esgotado"
     if (GRAVANDO && EV.ritmo_ms > 0 && info.timeout > 0) info.setTimeout(info.timeout * 2);
     await use(page);
-    if (!GRAVANDO || EV.pausa_final_ms <= 0 || page.isClosed()) return;
+    // página da fixture sem uso (o caso abriu outro contexto): sem print em branco
+    if (!GRAVANDO || EV.pausa_final_ms <= 0 || page.isClosed() || page.url() === 'about:blank') return;
     try {
       const arquivo = info.outputPath('estado-final.png');
       await page.screenshot({ path: arquivo, timeout: 10_000 });
