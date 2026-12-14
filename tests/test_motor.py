@@ -354,3 +354,14 @@ def test_nova_mesmos_casos_por_perfil_e_custo(projeto, capsys):
     assert "1-pbi.md" in capsys.readouterr().out
     assert cli.main(["custo", "P8", "2", "40000", "25"]) == 0
     assert "PBI P8: 2 prompt(s), 40000 tokens, 25 min" in capsys.readouterr().out
+
+
+def test_copiar_pbi_parecida(projeto, capsys):
+    o = projeto / "testes/P1"; o.mkdir(parents=True)
+    (o / "P1.spec.ts").write_text("test.describe('PBI P1')", encoding="utf-8")
+    (o / "casos-ia.md").write_text("x", encoding="utf-8")
+    assert cli.main(["copiar", "P1", "P2", "--perfis", "a"]) == 0
+    d = projeto / "testes/P2"
+    assert (d / "P2.spec.ts").read_text(encoding="utf-8") == "test.describe('PBI P2')"
+    assert not (d / "casos-ia.md").exists() and (d / "perfis.yaml").read_text(encoding="utf-8") == "perfis: [a]\n"
+    assert cli.main(["copiar", "P1", "P2"]) == 1
