@@ -85,6 +85,29 @@ def cmd_novo(a) -> int:
     return 0
 
 
+def cmd_copiar(a) -> int:
+    """PBI parecida: copia spec, casos e perfis de outra PBI, trocando o número. Sem IA."""
+    cfg = carregar()
+    origem, destino = ex.pasta_testes_pbi(cfg, a.origem), ex.pasta_testes_pbi(cfg, a.pbi)
+    if not origem.is_dir():
+        print(f"não existe: {ex._rel(cfg, origem)}")
+        return 1
+    if destino.exists() and any(destino.iterdir()):
+        print(f"já existe e não está vazia: {ex._rel(cfg, destino)}")
+        return 1
+    destino.mkdir(parents=True, exist_ok=True)
+    for f in origem.glob("*"):
+        if f.is_file() and f.suffix in (".ts", ".md", ".yaml") and f.name != "casos-ia.md":
+            nome = f.name.replace(a.origem, a.pbi)
+            (destino / nome).write_text(f.read_text(encoding="utf-8").replace(a.origem, a.pbi), encoding="utf-8")
+    if a.perfis:
+        (destino / ex.ARQUIVO_FILTRO).write_text(f"perfis: [{a.perfis}]\n", encoding="utf-8")
+    (cfg.raiz / cfg.pasta_manual / a.pbi).mkdir(parents=True, exist_ok=True)
+    print(f"copiado de {a.origem}: {ex._rel(cfg, destino)}")
+    print(f"agora: qa executar {a.pbi}; só se falhar, Cursor com a linha do erro")
+    return 0
+
+
 def cmd_custo(a) -> int:
     """Custo por PBI em <pasta_testes>/custo.csv: data;pbi;prompts;tokens;minutos."""
     cfg = carregar()
@@ -397,6 +420,11 @@ def montar_parser() -> argparse.ArgumentParser:
     s.add_argument("pbi")
     s.add_argument("--perfis", help="perfis do escopo da PBI, separados por vírgula (grava perfis.yaml)")
     s.set_defaults(f=cmd_novo)
+    s = sub.add_parser("copiar", help="PBI parecida: copia testes e casos de outra PBI (sem IA)")
+    s.add_argument("origem", help="PBI já aprovada")
+    s.add_argument("pbi", help="PBI nova")
+    s.add_argument("--perfis", help="perfis da PBI nova, separados por vírgula (grava perfis.yaml)")
+    s.set_defaults(f=cmd_copiar)
     s = sub.add_parser("custo", help="registra e mostra o custo da PBI (prompts, tokens, minutos)")
     s.add_argument("pbi", help='número da PBI ou "todas"')
     s.add_argument("prompts", nargs="?", type=int)
