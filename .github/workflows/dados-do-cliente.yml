@@ -1,0 +1,37 @@
+name: Dados do cliente
+
+# A lista fica no secret PADROES_PROIBIDOS (um padrão por linha, regex). Nunca em arquivo: lista publicada entrega
+# os nomes que ela protege. O log mostra só o arquivo e a linha, nunca o termo.
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  checar:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Procurar termos proibidos
+        env:
+          PADROES: ${{ secrets.PADROES_PROIBIDOS }}
+        run: |
+          printf '%s\n' "$PADROES" | tr -d '\r' | sed '/^[[:space:]]*\(#.*\)\{0,1\}$/d' > "$RUNNER_TEMP/padroes"
+          if [ ! -s "$RUNNER_TEMP/padroes" ]; then
+            echo "::warning::NÃO MEDIDO: falta o secret PADROES_PROIBIDOS (ou é PR de fork)."
+            exit 0
+          fi
+          echo "Padrões checados: $(wc -l < "$RUNNER_TEMP/padroes")"
+          codigo=0
+          grep -rInoiE -f "$RUNNER_TEMP/padroes" --exclude-dir=.git . > "$RUNNER_TEMP/achados" 2> "$RUNNER_TEMP/erro" || codigo=$?
+          if [ "$codigo" -gt 1 ]; then echo "::error::A lista tem um padrão inválido."; exit 1; fi
+          if [ "$codigo" -eq 0 ]; then
+            cut -d: -f1,2 "$RUNNER_TEMP/achados" | sort -u | while IFS=: read -r arquivo linha; do
+              echo "::error file=${arquivo#./},line=${linha}::Termo proibido nesta linha."
+            done
+            exit 1
+          fi
+          echo "Nenhum termo proibido."
