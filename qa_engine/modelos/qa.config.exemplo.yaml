@@ -63,3 +63,8 @@ ado:
   prefixo_titulo: "[QA]"        # e cujo título comece assim (vazio = não confere)
   limite_anexo_mb: 60           # conferir o limite da organização
   comentario: "Evidências de QA da PBI {pbi} anexadas ({n} arquivo(s))."  # "" = não comenta na Task
+  # test_plans:                 # qa casos, qa importar e qa registrar (o PAT precisa também de Test Management: Read & write)
+  #   plano_id: 123             # nenhum outro plano é lido nem gravado
+  #   configuracao: Web         # ponto que recebe o resultado do qa registrar
+  #   configuracao_ids: [1]     # opcional: configurações do caso novo (vazio = as da suíte)
+  #   suites: {home: 456}       # apelido usado no casos.md -> ID da suíte
