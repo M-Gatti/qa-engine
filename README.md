@@ -19,6 +19,7 @@ qa evidencias <pbi> 1 vídeo por perfil + vídeos manuais do mobile + PDF de res
 qa plano <pbi> --task <id>     o que vai ser anexado na Task de QA, com hash
 qa aplicar <pbi> --hash <h>    anexa só se o hash bater e lê a Task de volta para conferir
 qa status <pbi>     estado da PBI sem rodar nada (com instáveis e falhas recorrentes)
+qa sugerir <pbi>    elemento não encontrado: o que mudou na tela, pelos mapas do explorar (só mostra)
 qa resumo [--dias N]           o período em até 15 linhas: execuções, falhas por tipo, instáveis
 qa limpar <pbi> --task <id>    plano para apagar do PC o que já está anexado na Task (e --hash para apagar)
 qa registrar <pbi>             plano do resultado no Test Plans (e --hash para registrar e conferir)
@@ -78,6 +79,16 @@ Cada versão nova (pyproject.toml) com os testes verdes no `main` vira uma relea
 O passo a passo de toda PBI, com quem faz cada etapa (você, script, Cursor ou Claude) e o custo de cada uma,
 está em [docs/fluxo-pbi.md](docs/fluxo-pbi.md). As regras que o Cursor segue em todo chat ficam em
 `.cursor/rules/qa-motor.mdc`, que o `qa setup` atualiza a cada versão.
+
+## Quando a tela muda (qa sugerir)
+
+Falhou com "elemento não encontrado"? `qa explorar <tela>` faz o mapa novo e `qa sugerir <pbi>` compara com o mapa em
+que o elemento ainda existia: mostra até 3 candidatos e o que mudou em cada um, ou avisa que o elemento sumiu e pode
+ser bug. Ele nunca troca o locator nem repete o teste: texto errado num botão é bug, e o conserto automático passaria
+por cima. Quem já estava na tela antes não vira candidato.
+
+`qa executar` e `qa status` listam também o que ficou **não conferido**: casos sem teste, casos que não rodaram,
+perfis de fora e testes pulados.
 
 ## Mapa de tela (qa explorar)
 

@@ -7,6 +7,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 _ANSI = re.compile(r"\x1b\[[0-9;]*m")
+_CASO = re.compile(r"\bCT-\d+\b")
 
 
 @dataclass
@@ -117,6 +118,18 @@ def ler(caminho: Path) -> Resumo:
         _coletar(suite, [], casos, Path(caminho).parent)
     duracao = int((dados.get("stats") or {}).get("duration", 0))
     return Resumo(casos=casos, duracao_ms=duracao)
+
+
+def nao_conferido(resumo: Resumo, casos: set[str], testes: str, perfis: list[str]) -> list[str]:
+    """O que esta execução não prova. casos: IDs do casos.md; testes: texto dos .spec.ts; perfis: os da PBI."""
+    com_teste = set(_CASO.findall(testes))
+    rodaram = {i for c in resumo.casos if c.status != "pulado" for i in _CASO.findall(c.titulo)}
+    fora = [p for p in perfis if p not in resumo.por_perfil()]
+    pulados = [f"[{c.perfil}] {c.titulo[-60:]}" for c in resumo.casos if c.status == "pulado"]
+    grupos = (("casos sem teste", sorted(casos - com_teste)), ("casos com teste que não rodaram", sorted((casos & com_teste) - rodaram)),
+              ("perfis não rodados", fora), ("pulados", pulados))
+    linhas = [f"    {nome} ({len(itens)}): " + ", ".join(itens[:6]) + (" ..." if len(itens) > 6 else "") for nome, itens in grupos if itens]
+    return ["  não conferido:", *linhas] if linhas else []
 
 
 def linhas_resumo(resumo: Resumo, max_falhas: int = 8) -> list[str]:

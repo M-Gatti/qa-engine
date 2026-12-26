@@ -17,6 +17,7 @@ from . import executar as ex
 from . import plano as pl
 from . import relatorio as rl
 from . import revisao as rv
+from . import sugerir as sg
 from .ado import ErroApi, ErroTrava
 from .config import ErroConfig, carregar
 
@@ -124,6 +125,26 @@ def cmd_custo(a) -> int:
     return 0
 
 
+def _nao_conferido(cfg, pbi: str, resumo) -> list[str]:
+    pasta = ex.pasta_testes_pbi(cfg, pbi)
+    aprovados = pasta / rv.APROVADO
+    casos = set(rv.casos(aprovados.read_text(encoding="utf-8"))) if aprovados.exists() else set()
+    testes = "\n".join(f.read_text(encoding="utf-8") for f in sorted(pasta.glob("*.spec.ts")))
+    return rl.nao_conferido(resumo, casos, testes, [p.nome for p in ex.perfis_da_pbi(cfg, pbi, None)])
+
+
+def cmd_sugerir(a) -> int:
+    cfg = carregar()
+    pasta = ex.ultima_execucao(cfg, a.pbi)
+    if not pasta:
+        print(f"sem execução de {a.pbi}: rode qa executar {a.pbi}")
+        return 2
+    linhas = sg.sugerir(cfg, rl.ler(pasta / "relatorio.json"), pasta)
+    print(f"qa sugerir {a.pbi}: execução {pasta.name}" + ("" if linhas else ", nenhuma falha de elemento"))
+    print("\n".join(linhas[:40] + (["  nada foi alterado: mudou de propósito? troque o locator. Não mudou? é bug."] if linhas else [])))
+    return 0
+
+
 def cmd_executar(a) -> int:
     cfg = carregar()
     perfis = ex.perfis_da_pbi(cfg, a.pbi, a.perfil)
@@ -167,7 +188,9 @@ def cmd_executar(a) -> int:
         status = "REPROVADO"
     an.gravar_historico(cfg, a.pbi, pasta, resumo)
     print(f"qa executar {a.pbi}: {status} | {resumo.placar()} | {time.time() - t0:.0f}s")
-    print("\n".join(rl.linhas_resumo(resumo)))
+    print("\n".join(rl.linhas_resumo(resumo) + _nao_conferido(cfg, a.pbi, resumo)))
+    if sg.falhas_de_elemento(resumo):
+        print(f"  elemento não encontrado: rode qa explorar <tela> e depois qa sugerir {a.pbi}")
     hist = an.ler_historico(an.arquivo_historico(cfg, a.pbi))
     inst, rec = an.instaveis(hist), an.recorrentes(hist)
     if inst:
@@ -252,6 +275,7 @@ def cmd_status(a) -> int:
     if pasta:
         r = rl.ler(pasta / "relatorio.json")
         print(f"  última execução: {pasta.name} {'APROVADO' if r.aprovado else 'REPROVADO'} ({r.placar()})")
+        print("".join(l + "\n" for l in _nao_conferido(cfg, a.pbi, r)), end="")
     else:
         print("  última execução: nenhuma")
     evd = cfg.dir_pbi(a.pbi) / "evidencias"
@@ -498,6 +522,10 @@ def montar_parser() -> argparse.ArgumentParser:
     s.add_argument("--headed", action="store_true", help="mostra o navegador")
     s.add_argument("--navegador", choices=["auto", "chromium", "headless", "chrome", "msedge"], help="navegador: auto, chromium (completo), headless (shell leve), chrome ou msedge (sobrepõe navegador.canal)")
     s.set_defaults(f=cmd_explorar)
+
+    s = sub.add_parser("sugerir", help="elemento não encontrado: o que mudou na tela, pelos mapas do explorar (só mostra)")
+    s.add_argument("pbi")
+    s.set_defaults(f=cmd_sugerir)
 
     s = sub.add_parser("perfis", help="perfis, contas (só nomes) e sessões")
     s.set_defaults(f=cmd_perfis)
