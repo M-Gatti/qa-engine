@@ -21,6 +21,7 @@ comando `qa` (zero token), o Cursor entra onde há julgamento sobre a PBI, e o C
 | 1 | PBI → casos e dúvidas | Cursor + você | prompt `1-pbi.md`: leitura conjunta CA×RGN, cada caso cita CAs e RGNs; você responde "aprovado" | médio |
 | 2 | Testes | Cursor | prompt `2-testes.md`: escreve, roda e corrige até 2 rodadas (ou `6-mapa-para-testes.md` partindo do mapa) | médio |
 | 4 | Rodar | você | `qa rodar <pbi>` (botão Rodar) | 0 |
+| 5a | Falhou por elemento não encontrado | você | `qa explorar <tela>` e `qa sugerir <pbi>`: candidatos ou "pode ser bug"; só então o Cursor troca o locator | 0 |
 | 5b | Falhou por ambiente ou pelo `qa` | Claude | Central > Ponte > Pacote para o Claude | baixo |
 | 6 | Evidência e anexo | você | botões Evidências, Plano e Aprovar (ou prompt `5-aprovar-plano.md`) | 0 |
 | 7 | Resultado no Test Plans | você | `qa registrar <pbi>` (plano com hash, depois aprovar) | 0 |

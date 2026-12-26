@@ -124,7 +124,7 @@ async function esperarRede(page: Page, limiteMs = 8000) {
 type Elemento = {
   id: string; tag: string; papel: string; nome: string; texto: string; secao: string; href?: string; alvo?: string;
   tipo?: string; testid?: string; testidAttr?: string; htmlId?: string; rotulo?: string; placeholder?: string;
-  visivel: boolean; desabilitado: boolean; sem_papel?: boolean; dentro_dialogo?: string; y: number; css: string;
+  visivel: boolean; desabilitado: boolean; sem_papel?: boolean; dentro_dialogo?: string; vizinho?: string; y: number; css: string;
   locator?: string; unico?: boolean; ocorrencias?: number; estados: string[];
 };
 type Estrutura = { titulos: { nivel: number; texto: string }[]; regioes: { tipo: string; nome: string }[]; imagens_sem_alt: number; dialogos: string[]; alertas: string[] };
@@ -272,6 +272,8 @@ function coletarNaPagina(arg: { marca: string; inicio: number }) {
       desabilitado: (el as HTMLButtonElement).disabled === true || el.getAttribute('aria-disabled') === 'true',
       sem_papel: !p && !el.matches(SEL) ? true : undefined,
       dentro_dialogo: dialogo(el),
+      // o que está escrito em volta: ajuda o qa sugerir a reconhecer o elemento que mudou de nome
+      vizinho: limpa((el.parentElement?.innerText ?? '').replace((el as HTMLElement).innerText || '\u0000', ' '), 80) || undefined,
       y: Math.round(r.top + window.scrollY), css: css(el),
     });
   }

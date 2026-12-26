@@ -105,7 +105,7 @@ def limpar_bruto(bruto: dict) -> dict:
             if isinstance(lado, dict) and "exemplo" in lado:
                 lado["exemplo"] = limpar_exemplo(lado["exemplo"])
     for e in bruto.get("elementos", []):
-        for k in ("nome", "texto", "rotulo", "placeholder"):
+        for k in ("nome", "texto", "rotulo", "placeholder", "vizinho"):
             if e.get(k):
                 e[k] = mascarar(e[k])
         if e.get("href"):
