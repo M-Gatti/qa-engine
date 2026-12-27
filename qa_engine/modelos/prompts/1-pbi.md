@@ -9,4 +9,4 @@ Etapa 1 de 2: PBI → casos. Não escreva testes.
    `## CT-01 <título curto>`, `- Título: Validar <comportamento>`, `- Cobre: CA.., RGN..`, `- Prioridade: 1 a 4`, `- Passos:` e abaixo, com dois espaços, `- Dado que`, `- E`, `- Quando`, `- Então` (um comportamento por caso; **negrito** em nome de tela e botão; `{conta:<perfil>}` no lugar do e-mail).
 6. Grave em <pasta_testes>/<pbi>/casos-ia.md e cópia em casos.md (casos-ia.md nunca mais muda; ajustes só em casos.md). IDs CT-01, CT-02...
 7. No chat, só: tabela CA/RGN → casos, o que ficou sem cobertura e as dúvidas (item por CA/RGN, "Observação:" e "Dúvida:", tom formal e neutro; ou "sem dúvidas").
-Depois do meu "aprovado": rode `qa revisao <pbi>` e `qa casos <pbi>` (só leitura), mostre o que eles imprimirem e pare. Quem publica sou eu, com o hash.
+Depois do meu "aprovado": rode `qa revisao <pbi>`, mostre a linha que ele imprimir e pare. O caso só vai para o Test Plans depois que o teste passar.

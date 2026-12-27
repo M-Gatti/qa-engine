@@ -70,7 +70,9 @@ ado:
     (tmp_path / "testes/200").mkdir(parents=True)
     (tmp_path / "testes/200/casos.md").write_text(MD, encoding="utf-8")
     monkeypatch.chdir(tmp_path)
-    return carregar()
+    c = carregar()
+    _ultima(c, {"CT-01 a": "expected", "CT-02 b": "expected", "CT-03 c": "expected"})
+    return c
 
 
 def _escritas():
@@ -81,6 +83,49 @@ def test_plano_so_le_e_explica_o_que_ficou_fora(cfg):
     plano = cs.montar(cfg, "200", rg.cliente(cfg))
     assert [i["caso"] for i in plano["itens"]] == ["CT-01"]
     assert plano["fora"]["CT-02"] == "sem passos" and "nao-existe" in plano["fora"]["CT-03"]
+    assert not _escritas()
+
+
+def test_so_publica_o_que_passou(cfg):
+    """0042 F: o Azure só recebe caso com teste que funciona."""
+    c = rg.cliente(cfg)
+
+    def fora():
+        plano = cs.montar(cfg, "200", c)
+        assert not plano["itens"]
+        return plano["fora"]["CT-01"]
+    _ultima(cfg, {"CT-01 a": "unexpected"})
+    assert "não passou" in fora() and "aluno" in fora()
+    _ultima(cfg, {"CT-01 a": "skipped"})
+    assert "não rodou" in fora()
+    _ultima(cfg, {"CT-09 z": "expected"})
+    assert "não rodou" in fora()
+    (cfg.dir_pbi("200") / "ultima.txt").unlink()
+    with pytest.raises(ErroConfig, match="qa executar 200"):
+        cs.montar(cfg, "200", c)
+    # passou num perfil e falhou em outro: não vai
+    pasta = cfg.dir_pbi("200") / "20261223-100000"
+    _ultima(cfg, {"CT-01 a": "expected"})
+    um = json.loads((pasta / "relatorio.json").read_text(encoding="utf-8"))
+    _rel(pasta, {"CT-01 a": "unexpected"}, "docente")
+    dois = json.loads((pasta / "relatorio.json").read_text(encoding="utf-8"))
+    (pasta / "relatorio.json").write_text(json.dumps({"suites": um["suites"] + dois["suites"]}), encoding="utf-8")
+    assert "docente" in fora() and "aluno" not in fora()
+    # pulado num perfil não impede: ele não rodou ali
+    _rel(pasta, {"CT-01 a": "skipped"}, "docente")
+    dois = json.loads((pasta / "relatorio.json").read_text(encoding="utf-8"))
+    (pasta / "relatorio.json").write_text(json.dumps({"suites": um["suites"] + dois["suites"]}), encoding="utf-8")
+    assert [i["caso"] for i in cs.montar(cfg, "200", c)["itens"]] == ["CT-01"]
+    assert not _escritas()
+
+
+def test_reprovou_depois_do_plano_recusa(cfg):
+    c = rg.cliente(cfg)
+    plano = cs.montar(cfg, "200", c)
+    cs.gravar(cfg, plano)
+    _ultima(cfg, {"CT-01 a": "unexpected"})
+    with pytest.raises(ErroTrava, match="mudaram"):
+        cs.aplicar(cfg, "200", plano["hash"], c)
     assert not _escritas()
 
 

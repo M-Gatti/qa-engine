@@ -1,5 +1,7 @@
 """qa casos e qa importar: o casos.md da PBI no Azure Test Plans, e o caminho de volta (spec 0042).
 
+Só vai para o Azure o caso que passou na última execução, em todos os perfis em que rodou.
+
 Formato do casos.md (linhas fora destas chaves são anotação e não vão para o Azure):
 
     Suíte: home                 (antes do primeiro caso: vale para todos; dentro do caso: só para ele)
@@ -27,6 +29,7 @@ from pathlib import Path
 import yaml
 
 from . import executar as ex
+from . import relatorio as rl
 from .ado import AdoTestPlans, ErroTrava
 from .config import Config, ErroConfig
 
@@ -161,10 +164,23 @@ def _numero(pbi: str) -> int:
     return int(pbi)
 
 
+def _sem_aprovacao(resumo: rl.Resumo, caso: str) -> str:
+    """Por que o caso ainda não pode ir para o Azure; vazio se passou."""
+    rodou = [c for c in resumo.casos if c.status != "pulado" and (m := rl.ID_CASO.search(c.titulo)) and m.group(0) == caso]
+    if not rodou:
+        return "não rodou na última execução"
+    falhou = sorted({c.perfil for c in rodou if c.status not in rl.PASSOU})
+    return f"não passou na última execução ({', '.join(falhou)})" if falhou else ""
+
+
 def montar(cfg: Config, pbi: str, cli: AdoTestPlans) -> dict:
     arq = ex.pasta_testes_pbi(cfg, pbi) / ARQ_CASOS
     if not arq.exists():
         raise ErroConfig(f"não existe: {ex._rel(cfg, arq)}")
+    execucao = ex.ultima_execucao(cfg, pbi)
+    if not execucao:
+        raise ErroConfig(f"sem execução de {pbi}: rode qa executar {pbi}")
+    resumo = rl.ler(execucao / "relatorio.json")
     tp = cfg.ado.get("test_plans") or {}
     suites = {str(k).lower(): int(v) for k, v in (tp.get("suites") or {}).items()}
     configuracoes = [int(c) for c in tp.get("configuracao_ids") or []]
@@ -180,6 +196,8 @@ def montar(cfg: Config, pbi: str, cli: AdoTestPlans) -> dict:
             fora[c.id] = "sem suíte"
         elif not suite:
             fora[c.id] = f"suíte '{c.suite}' não está em ado.test_plans.suites"
+        elif c.id not in ids and (motivo := _sem_aprovacao(resumo, c.id)):
+            fora[c.id] = motivo
         if c.id in fora:
             continue
         if suite not in na_suite:
@@ -232,7 +250,7 @@ def aplicar(cfg: Config, pbi: str, hash_aprovado: str, cli: AdoTestPlans) -> lis
         raise ErroTrava(f"hash aprovado ({hash_aprovado}) não é o do último plano. Rode qa casos {pbi} de novo")
     plano = montar(cfg, pbi, cli)
     if plano["hash"] != hash_aprovado:
-        raise ErroTrava(f"os casos ou a suíte mudaram desde a aprovação. Rode qa casos {pbi} de novo")
+        raise ErroTrava(f"os casos, a suíte ou o resultado mudaram desde a aprovação. Rode qa casos {pbi} de novo")
     if not plano["itens"]:
         raise ErroTrava("nada a publicar")
     ids = ler_ids(cfg, pbi)

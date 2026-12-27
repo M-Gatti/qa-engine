@@ -19,8 +19,6 @@ from . import relatorio as rl
 from .config import Config, ErroConfig
 
 ARQ_LISTA = "regressao.yaml"
-_ID = re.compile(r"\b[A-Z]{2,5}-\d{2,4}\b")
-_PASSOU = ("passou", "instavel")
 
 
 def _arquivo(cfg: Config) -> Path:
@@ -49,8 +47,8 @@ def promover(cfg: Config, pbi: str) -> tuple[dict, dict[str, str]]:
     entrada = lista.setdefault(pbi, {"desde": date.today().isoformat(), "perfis": {}})
     fora, passou = {}, False
     for c in resumo.casos:
-        m = _ID.search(c.titulo)
-        if not m or c.status not in _PASSOU:
+        m = rl.ID_CASO.search(c.titulo)
+        if not m or c.status not in rl.PASSOU:
             fora[f"{c.titulo} [{c.perfil}]"] = "pulado" if m else "sem ID no título"
             continue
         passou = True
@@ -82,7 +80,7 @@ def _rodar_perfil(cfg: Config, pbi: str, nome: str, ids: list[str], pasta: Path)
     ex.executar_testes(cfg, pbi, [perfil], pasta, grep=ex._alternativa(ids))
     linhas, vistos = [], set()
     for c in rl.ler(pasta / "relatorio.json").casos:
-        m = _ID.search(c.titulo)
+        m = rl.ID_CASO.search(c.titulo)
         cid = m.group(0) if m else c.titulo
         vistos.add(cid)
         linhas.append(falha(cid, an.categorizar(c.erro_texto or c.erro), c.erro) if c.status == "falhou"
@@ -130,7 +128,7 @@ def linhas(dados: dict, maximo: int = 12) -> list[str]:
     res = dados["resultados"]
     falhas = sorted((r for r in res if r["status"] == "falhou"), key=lambda r: not r["nova"])
     pulados = sum(r["status"] == "pulado" for r in res)
-    saida = [f"{'REPROVADA' if falhas else 'APROVADA'} | {sum(r['status'] in _PASSOU for r in res)}/{len(res)} passaram"
+    saida = [f"{'REPROVADA' if falhas else 'APROVADA'} | {sum(r['status'] in rl.PASSOU for r in res)}/{len(res)} passaram"
              + (f", {len(falhas)} falharam ({sum(r['nova'] for r in falhas)} nova(s))" if falhas else "")
              + (f", {pulados} pulados" if pulados else "")]
     saida += [f"  {'NOVA' if r['nova'] else 'já vinha'} {r['pbi']} {r['caso']} [{r['perfil']}] ({r['tipo']}): {r['erro'] or 'sem mensagem'}"

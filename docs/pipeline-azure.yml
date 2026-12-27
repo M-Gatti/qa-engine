@@ -14,7 +14,7 @@ variables: [{group: qa-regressao}]
 steps:
   - task: UsePythonVersion@0
     inputs: {versionSpec: "3.12"}
-  - script: pip install https://github.com/M-Gatti/qa-engine/releases/download/v0.8.0/qa_engine-0.8.0-py3-none-any.whl && npm ci && npx playwright install --with-deps chromium && qa setup
+  - script: pip install https://github.com/M-Gatti/qa-engine/releases/download/v0.9.0/qa_engine-0.9.0-py3-none-any.whl && npm ci && npx playwright install --with-deps chromium && qa setup
     displayName: Preparar
   - script: qa regressao
     displayName: Regressão
