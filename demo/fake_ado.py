@@ -31,6 +31,17 @@ def resetar() -> None:
         {"id": 7999, "testCase": {"id": "5003"}, "testPlan": {"id": "111"}, "configuration": {"name": "Web"}},
     ]
     ESTADO["runs"] = {}
+    # qa casos / qa importar: PBI 200 (ligada ao caso 5001) e suítes do plano 900, com 2 casos por página
+    campos = {"System.AreaPath": "Demo", "System.IterationPath": "Demo\\Sprint 1"}
+    ESTADO["wi"][200] = {"id": 200, "rev": 1, "fields": {"System.WorkItemType": "Product Backlog Item", **campos},
+                         "relations": [{"rel": "Microsoft.VSTS.Common.TestedBy-Forward", "url": "http://x/_apis/wit/workItems/5001"}]}
+    ESTADO["wi"][5001] = {"id": 5001, "rev": 1, "relations": [], "fields": {
+        "System.WorkItemType": "Test Case", "System.Title": "Validar lista", "System.Description": "<div>PBI #200 · Cobre: CA001, RGN002</div>",
+        "Microsoft.VSTS.TCM.Steps": '<steps id="0" last="3"><step id="2" type="ActionStep"><parameterizedString isformatted="true">'
+        '&lt;DIV&gt;&lt;P&gt;Quando abrir a &lt;b&gt;lista&lt;/b&gt;&lt;/P&gt;&lt;/DIV&gt;</parameterizedString><parameterizedString isformatted="true">'
+        '&lt;P&gt;A lista &amp;amp; o total aparecem&lt;/P&gt;</parameterizedString><description/></step></steps>'}}
+    ESTADO["suites"] = {10: [5001, 5002, 5003], 11: []}
+    ESTADO["falhar_suite"] = False
 
 
 resetar()
@@ -40,11 +51,13 @@ class Handler(BaseHTTPRequestHandler):
     def log_message(self, *a):  # silencioso
         pass
 
-    def _json(self, codigo: int, corpo: dict) -> None:
+    def _json(self, codigo: int, corpo: dict, cabecalhos: dict | None = None) -> None:
         dados = json.dumps(corpo).encode()
         self.send_response(codigo)
         self.send_header("Content-Type", "application/json")
         self.send_header("Content-Length", str(len(dados)))
+        for k, v in (cabecalhos or {}).items():
+            self.send_header(k, v)
         self.end_headers()
         self.wfile.write(dados)
 
@@ -69,6 +82,16 @@ class Handler(BaseHTTPRequestHandler):
         if m:
             r = next(x for x in ESTADO["runs"][int(m.group(1))]["results"] if x["id"] == int(m.group(2)))
             return self._json(200, {"value": r.get("anexos", [])})
+        m = re.match(r"^/[^/]+/[^/]+/_apis/testplan/Plans/900/Suites/(\d+)/TestCase$", caminho)
+        if m:
+            q = parse_qs(urlparse(self.path).query)
+            ids, i = ESTADO["suites"][int(m.group(1))], int(q.get("continuationToken", ["0"])[0])
+            nomes = {k: w["fields"].get("System.Title", "") for k, w in ESTADO["wi"].items()}
+            return self._json(200, {"value": [{"workItem": {"id": x, "name": nomes.get(x, f"caso {x}")}} for x in ids[i:i + 2]]},
+                              {"x-ms-continuationtoken": str(i + 2)} if i + 2 < len(ids) else {})
+        if caminho.endswith("/_apis/wit/workitems"):
+            ids = parse_qs(urlparse(self.path).query)["ids"][0].split(",")
+            return self._json(200, {"value": [ESTADO["wi"][int(x)] for x in ids if int(x) in ESTADO["wi"]]})
         m = re.match(r"^/[^/]+/[^/]+/_apis/wit/workitems/(\d+)$", urlparse(self.path).path)
         if m and int(m.group(1)) in ESTADO["wi"]:
             return self._json(200, ESTADO["wi"][int(m.group(1))])
@@ -79,6 +102,22 @@ class Handler(BaseHTTPRequestHandler):
         if not self._autorizado():
             return
         u = urlparse(self.path)
+        m = re.match(r"^/[^/]+/[^/]+/_apis/testplan/Plans/900/Suites/(\d+)/TestCase$", u.path)
+        if m:
+            corpo = json.loads(self._corpo())
+            if ESTADO["falhar_suite"]:
+                return self._json(500, {"message": "caiu"})
+            ESTADO["suites"][int(m.group(1))] += [i["workItem"]["id"] for i in corpo]
+            ESTADO["ultima_suite"] = corpo
+            return self._json(200, {"value": []})
+        if u.path.endswith("/_apis/wit/workitems/$Test%20Case"):
+            if self.headers.get("Content-Type") != "application/json-patch+json":
+                return self._json(415, {"message": "content-type"})
+            ops = json.loads(self._corpo())
+            novo = 6000 + sum(k >= 6000 for k in ESTADO["wi"])
+            ESTADO["wi"][novo] = {"id": novo, "rev": 1, "relations": [o["value"] for o in ops if o["path"] == "/relations/-"],
+                                  "fields": {"System.WorkItemType": "Test Case", **{o["path"][8:]: o["value"] for o in ops if o["path"].startswith("/fields/")}}}
+            return self._json(200, {"id": novo})
         if u.path.endswith("/_apis/test/points"):
             filtro = json.loads(self._corpo())["pointsFilter"]["testcaseIds"]
             return self._json(200, {"points": [p for p in ESTADO["pontos"] if int(p["testCase"]["id"]) in filtro]})

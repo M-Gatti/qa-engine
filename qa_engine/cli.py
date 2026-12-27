@@ -412,6 +412,79 @@ def cmd_registrar(a) -> int:
     return 0
 
 
+def cmd_casos(a) -> int:
+    from . import casos as cs, registrar as rg
+    cfg = carregar()
+    cli_tp = rg.cliente(cfg)
+    if a.hash:
+        linhas = cs.aplicar(cfg, a.pbi, a.hash, cli_tp)
+        print(f"qa casos {a.pbi}: publicado no plano {cli_tp.plano_id}")
+        print("\n".join(linhas))
+        return 1 if any("DIVERGÊNCIA" in l for l in linhas) else 0
+    plano = cs.montar(cfg, a.pbi, cli_tp)
+    md = cs.gravar(cfg, plano)
+    print(f"qa casos {a.pbi}: {len(plano['itens'])} caso(s) para o plano {plano['plano_id']} (nada foi gravado)")
+    for i in plano["itens"][:12]:
+        print(f"  {i['caso']} {i['titulo'][:70]} -> suíte {i['suite']}, {len(i['passos'])} passo(s)")
+    for k, v in list(plano["fora"].items())[:12]:
+        print(f"  fora {k}: {v}")
+    print(f"  texto completo: {ex._rel(cfg, md)}")
+    if not plano["itens"]:
+        return 2
+    print(f"para publicar: qa casos {a.pbi} --hash {plano['hash']}")
+    return 0
+
+
+def cmd_importar(a) -> int:
+    from . import casos as cs, registrar as rg
+    cfg = carregar()
+    ids = [int(x) for x in a.ids.split(",")] if a.ids else None
+    arq, novos, tinha = cs.importar(cfg, a.pbi, rg.cliente(cfg), ids, a.suite)
+    if not arq:
+        print(f"qa importar {a.pbi}: nada novo ({tinha} já no PC). Sem ligação com a PBI? Use --ids ou --suite")
+        return 0
+    print(f"qa importar {a.pbi}: {novos} caso(s) em {ex._rel(cfg, arq)}, {tinha} já no PC")
+    print(f"próximo: @.qa/prompts/2-testes.md PBI {a.pbi}")
+    return 0
+
+
+def cmd_promover(a) -> int:
+    from . import regressao as rgs
+    cfg = carregar()
+    if a.tirar:
+        rgs.tirar(cfg, a.pbi)
+        print(f"qa promover {a.pbi}: saiu da regressão")
+        return 0
+    entrada, fora = rgs.promover(cfg, a.pbi)
+    print(f"qa promover {a.pbi}: na regressão")
+    for k, v in entrada["perfis"].items():
+        print(f"  {k}: {', '.join(v)}")
+    for k, v in fora.items():
+        print(f"  fora {k}: {v}")
+    return 0
+
+
+def cmd_regressao(a) -> int:
+    from . import regressao as rgs
+    cfg = carregar()
+    print("qa regressao")
+    dados, pasta = rgs.rodar(cfg, a.pbi.split(",") if a.pbi else None)
+    print("\n".join(rgs.linhas(dados)))
+    print(f"  detalhe: {ex._rel(cfg, pasta)}/ (resumo.md, junit.xml)")
+    return 1 if any(r["status"] == "falhou" for r in dados["resultados"]) else 0
+
+
+def cmd_cobertura(a) -> int:
+    from . import regressao as rgs
+    cob = rgs.cobertura(carregar())
+    total, sem = sum(n for n, _ in cob.values()), sum(len(s) for _, s in cob.values())
+    print(f"qa cobertura: {total - sem} de {total} caso(s) do Test Plans com teste")
+    for pbi, (n, faltam) in sorted(cob.items(), key=lambda x: -len(x[1][1])):
+        if faltam:
+            print(f"  {pbi}: faltam {len(faltam)} de {n} ({', '.join(faltam[:8])}{' ...' if len(faltam) > 8 else ''})")
+    return 0
+
+
 def cmd_explorar(a) -> int:
     from . import explorar as xp
     cfg = carregar()
@@ -504,6 +577,29 @@ def montar_parser() -> argparse.ArgumentParser:
     s.add_argument("pbi")
     s.add_argument("--hash", help="hash do plano aprovado")
     s.set_defaults(f=cmd_registrar)
+
+    s = sub.add_parser("casos", help="publica o casos.md no Test Plans e guarda os IDs (plano com hash)")
+    s.add_argument("pbi")
+    s.add_argument("--hash", help="hash do plano aprovado")
+    s.set_defaults(f=cmd_casos)
+
+    s = sub.add_parser("importar", help="traz casos do Test Plans para automatizar (só leitura no Azure)")
+    s.add_argument("pbi")
+    s.add_argument("--ids", help="IDs dos casos, separados por vírgula (padrão: os ligados à PBI)")
+    s.add_argument("--suite", type=int, help="todos os casos de uma suíte")
+    s.set_defaults(f=cmd_importar)
+
+    s = sub.add_parser("promover", help="põe a PBI aprovada na regressão")
+    s.add_argument("pbi")
+    s.add_argument("--tirar", action="store_true", help="tira da regressão")
+    s.set_defaults(f=cmd_promover)
+
+    s = sub.add_parser("regressao", help="roda de novo tudo o que foi promovido e compara com a rodada anterior")
+    s.add_argument("--pbi", help="só estas PBIs, separadas por vírgula")
+    s.set_defaults(f=cmd_regressao)
+
+    s = sub.add_parser("cobertura", help="casos do Test Plans que ainda não têm teste")
+    s.set_defaults(f=cmd_cobertura)
 
     s = sub.add_parser("revisao", help="rascunho da IA × casos aprovados (casos-ia.md e casos.md)")
     s.add_argument("pbi")
