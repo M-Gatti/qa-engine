@@ -8,7 +8,7 @@ import sys
 import threading
 import uuid
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
-from urllib.parse import parse_qs, urlparse
+from urllib.parse import parse_qs, unquote, urlparse
 
 ESTADO: dict = {}
 
@@ -42,6 +42,19 @@ def resetar() -> None:
         '&lt;P&gt;A lista &amp;amp; o total aparecem&lt;/P&gt;</parameterizedString><description/></step></steps>'}}
     ESTADO["suites"] = {10: [5001, 5002, 5003], 11: []}
     ESTADO["falhar_suite"] = False
+    # qa baixar / qa bug / qa fechar: PBI 201 com a Task 104 e o Bug 102 ligados
+    ESTADO["estados"] = {"Task": ["A fazer", "Feita"], "Product Backlog Item": ["Em teste", "Liberada"], "Bug": ["Aberto"]}
+    ESTADO["recusar_criacao"] = False
+    pessoa = {"displayName": "Pessoa QA", "uniqueName": "qa@exemplo.com"}
+    ESTADO["wi"][104] = {"id": 104, "rev": 1, "fields": {"System.WorkItemType": "Task", "System.Title": "[QA] Testar 201",
+                         "System.State": "A fazer", "System.AssignedTo": pessoa},
+                         "relations": [{"rel": "AttachedFile", "url": "http://x/a", "attributes": {"name": "201_web.webm"}}]}
+    ESTADO["wi"][201] = {"id": 201, "rev": 1, "fields": {
+        "System.WorkItemType": "Product Backlog Item", "System.Title": "Menu do aluno", "System.State": "Em teste",
+        "System.AssignedTo": pessoa, "System.ChangedDate": "2026-12-20T10:00:00Z", **campos,
+        "System.Description": "<div>Como <b>aluno</b>,&nbsp;quero o menu<br>para navegar</div><img src='x'>",
+        "Microsoft.VSTS.Common.AcceptanceCriteria": "<ul><li>CA001 &amp; ordem</li><li><p>CA002 ícone</p></li></ul>"},
+        "relations": [{"rel": "System.LinkTypes.Hierarchy-Forward", "url": f"http://x/_apis/wit/workItems/{i}"} for i in (104, 102, 999)]}
 
 
 resetar()
@@ -91,7 +104,11 @@ class Handler(BaseHTTPRequestHandler):
                               {"x-ms-continuationtoken": str(i + 2)} if i + 2 < len(ids) else {})
         if caminho.endswith("/_apis/wit/workitems"):
             ids = parse_qs(urlparse(self.path).query)["ids"][0].split(",")
-            return self._json(200, {"value": [ESTADO["wi"][int(x)] for x in ids if int(x) in ESTADO["wi"]]})
+            omitir = "errorPolicy=omit" in self.path  # o Azure devolve null no lugar do que a conta não enxerga
+            return self._json(200, {"value": [ESTADO["wi"].get(int(x)) for x in ids if omitir or int(x) in ESTADO["wi"]]})
+        m = re.match(r"^/[^/]+/[^/]+/_apis/wit/workitemtypes/([^/]+)/states$", caminho)
+        if m:
+            return self._json(200, {"value": [{"name": e} for e in ESTADO["estados"][unquote(m.group(1))]]})
         m = re.match(r"^/[^/]+/[^/]+/_apis/wit/workitems/(\d+)$", urlparse(self.path).path)
         if m and int(m.group(1)) in ESTADO["wi"]:
             return self._json(200, ESTADO["wi"][int(m.group(1))])
@@ -110,13 +127,18 @@ class Handler(BaseHTTPRequestHandler):
             ESTADO["suites"][int(m.group(1))] += [i["workItem"]["id"] for i in corpo]
             ESTADO["ultima_suite"] = corpo
             return self._json(200, {"value": []})
-        if u.path.endswith("/_apis/wit/workitems/$Test%20Case"):
+        m = re.match(r"^/[^/]+/[^/]+/_apis/wit/workitems/\$([^/]+)$", u.path)
+        if m:
             if self.headers.get("Content-Type") != "application/json-patch+json":
                 return self._json(415, {"message": "content-type"})
             ops = json.loads(self._corpo())
+            if ESTADO["recusar_criacao"]:
+                return self._json(400, {"message": "campo vazio"})
+            if parse_qs(u.query).get("validateOnly") == ["true"]:
+                return self._json(200, {"id": 0})
             novo = 6000 + sum(k >= 6000 for k in ESTADO["wi"])
             ESTADO["wi"][novo] = {"id": novo, "rev": 1, "relations": [o["value"] for o in ops if o["path"] == "/relations/-"],
-                                  "fields": {"System.WorkItemType": "Test Case", **{o["path"][8:]: o["value"] for o in ops if o["path"].startswith("/fields/")}}}
+                                  "fields": {"System.WorkItemType": unquote(m.group(1)), **{o["path"][8:]: o["value"] for o in ops if o["path"].startswith("/fields/")}}}
             return self._json(200, {"id": novo})
         if u.path.endswith("/_apis/test/points"):
             filtro = json.loads(self._corpo())["pointsFilter"]["testcaseIds"]
@@ -177,6 +199,12 @@ class Handler(BaseHTTPRequestHandler):
                 wi["relations"].append({"rel": op["value"]["rel"], "url": op["value"]["url"], "attributes": attrs})
             elif op["path"] == "/fields/System.History":
                 ESTADO["historico"].append(op["value"])
+            elif op["path"] == "/fields/System.AssignedTo":
+                wi["fields"].pop("System.AssignedTo", None)  # valor vazio tira o responsável
+                if op["value"]:
+                    wi["fields"]["System.AssignedTo"] = {"displayName": op["value"], "uniqueName": op["value"]}
+            elif op["path"].startswith("/fields/"):
+                wi["fields"][op["path"][8:]] = op["value"]
         wi["rev"] += 1
         self._json(200, wi)
 

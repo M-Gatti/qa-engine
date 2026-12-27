@@ -63,6 +63,19 @@ ado:
   prefixo_titulo: "[QA]"        # e cujo título comece assim (vazio = não confere)
   limite_anexo_mb: 60           # conferir o limite da organização
   comentario: "Evidências de QA da PBI {pbi} anexadas ({n} arquivo(s))."  # "" = não comenta na Task
+  # nao_citar: [qa-engine, harness, playwright]   # palavra que bloqueia o qa bug e o comentário do qa fechar
+  # pbi:                        # qa baixar (tudo opcional)
+  #   pasta: pbis               # texto do cliente: deixe fora do Git
+  #   validade_dias: 15         # a cada uso, apaga o que foi baixado há mais tempo
+  #   semelhanca: 0.85          # a partir daqui o qa novo avisa que a PBI é quase igual a outra
+  #   campos: {Descrição: System.Description, Critérios de aceite: Microsoft.VSTS.Common.AcceptanceCriteria}
+  # bug:                        # qa bug <arquivo.yaml>
+  #   titulo: "{titulo}"        # aceita as chaves do arquivo, ex.: "[{ambiente}] {titulo}"
+  #   secoes: {fluxo: Fluxo, imagem: Evidência, atual: Resultado atual, esperado: Resultado esperado}   # chave do arquivo: título
+  #   campos: {Microsoft.VSTS.Common.Priority: 2}   # valem para todo bug
+  # fechar:                     # qa fechar <pbi>: use os nomes dos estados do seu quadro
+  #   task: {estado: "<estado da Task>", comentario: true}   # texto em <pasta_testes>/<pbi>/comentario.md
+  #   pbi: {estado: "<estado da PBI>", responsavel: ""}      # "" tira o responsável; sem a chave, ele continua
   # test_plans:                 # qa casos, qa importar e qa registrar (o PAT precisa também de Test Management: Read & write)
   #   plano_id: 123             # nenhum outro plano é lido nem gravado
   #   configuracao: Web         # ponto que recebe o resultado do qa registrar
