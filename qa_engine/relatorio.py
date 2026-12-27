@@ -8,6 +8,8 @@ from pathlib import Path
 
 _ANSI = re.compile(r"\x1b\[[0-9;]*m")
 _CASO = re.compile(r"\bCT-\d+\b")
+ID_CASO = re.compile(r"\b[A-Z]{2,5}-\d{2,4}\b")
+PASSOU = ("passou", "instavel")
 
 
 @dataclass

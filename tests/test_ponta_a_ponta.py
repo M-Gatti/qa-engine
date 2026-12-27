@@ -75,6 +75,14 @@ def test_ponta_a_ponta(tmp_path):
         assert cod == 0 and out.count(" OK ") == 4, out
         assert len(fake_ado.ESTADO["wi"][101]["relations"]) == 4
 
+        # regressão (0042): promove o que passou, roda de novo sem mexer na última execução da PBI
+        cod, out = qa(projeto, "promover", "DEMO-1")
+        assert cod == 0 and "aluno: CT-01, CT-02" in out and "docente: CT-01, CT-02, CT-03" in out, out
+        ultima = (projeto / "saida/DEMO-1/ultima.txt").read_text()
+        cod, out = qa(projeto, "regressao")
+        assert cod == 0 and "APROVADA | 5/5 passaram" in out, out
+        assert (projeto / "saida/DEMO-1/ultima.txt").read_text() == ultima
+
         # login Microsoft genérico numa tela fictícia
         cod, out = qa(projeto, "executar", "MS-1", "--perfil", "aluno")
         assert cod == 0 and "APROVADO | 1/1" in out, out
@@ -88,6 +96,8 @@ def test_ponta_a_ponta(tmp_path):
         assert "REPROVADO" in out and "x [aluno]" in out and "CT-02" in out
         assert any("_REPROVADO" in p.name for p in (projeto / "saida/DEMO-1/evidencias").iterdir())
         assert "(elemento não encontrado)" in out, out
+        cod, out = qa(projeto, "regressao")
+        assert cod == 1 and "2 falharam (2 nova(s))" in out and "NOVA DEMO-1 CT-02 [aluno]" in out, out
         cod, out = qa(projeto, "limpar", "DEMO-1", "--task", "101")
         assert cod == 0 and "1 pasta(s) de execução" in out, out  # a 1ª execução (anexada) sai; a última fica
         h = re.search(r"hash: ([0-9a-f]{12})", out).group(1)

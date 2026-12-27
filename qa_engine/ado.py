@@ -60,6 +60,7 @@ class AdoCliente:
         try:
             with urllib.request.urlopen(req, timeout=120) as r:
                 dados = r.read()
+                self._continuacao = r.headers.get("x-ms-continuationtoken") or ""
         except urllib.error.HTTPError as e:
             detalhe = e.read().decode("utf-8", "replace")[:300]
             raise ErroApi(f"{metodo} {urllib.parse.urlparse(url).path}: HTTP {e.code} {detalhe}") from None
@@ -148,6 +149,56 @@ class AdoTestPlans(AdoCliente):
 
     def finalizar(self, run_id: int) -> dict:
         return self._api("PATCH", f"test/Runs/{int(run_id)}", {"state": "Completed"})
+
+
+    # ----- casos de teste (qa casos e qa importar) -----
+    def ler(self, wi: int) -> dict:
+        return self._req("GET", self._url(f"wit/workitems/{int(wi)}", **{"$expand": "relations"}))
+
+    def ler_casos(self, ids: list[int]) -> list[dict]:
+        """Na ordem pedida; recusa o que não for caso de teste."""
+        achados = {}
+        for i in range(0, len(ids), 200):  # limite da API por chamada
+            lote = ",".join(str(int(x)) for x in ids[i:i + 200])
+            for wi in self._req("GET", self._url("wit/workitems", ids=lote)).get("value", []):
+                achados[int(wi["id"])] = wi
+        outros = [i for i in ids if achados.get(i, {}).get("fields", {}).get("System.WorkItemType") != "Test Case"]
+        if outros:
+            raise ErroTrava(f"não são casos de teste: {', '.join(map(str, outros))}")
+        return [achados[i] for i in ids]
+
+    def casos_ligados(self, pbi: int) -> list[int]:
+        return [int(r["url"].rsplit("/", 1)[-1]) for r in self.ler(pbi).get("relations") or []
+                if r.get("rel") == "Microsoft.VSTS.Common.TestedBy-Forward"]
+
+    def _suite(self, suite: int) -> str:
+        return f"testplan/Plans/{self.plano_id}/Suites/{int(suite)}/TestCase"
+
+    def casos_da_suite(self, suite: int) -> dict[int, str]:
+        """ID -> título, todas as páginas."""
+        casos, token = {}, ""
+        while True:
+            extra = {"continuationToken": token} if token else {}
+            for v in self._req("GET", self._url(self._suite(suite), **extra)).get("value", []):
+                casos[int(v["workItem"]["id"])] = v["workItem"].get("name", "")
+            token = self._continuacao
+            if not token:
+                return casos
+
+    def criar_caso(self, campos: dict, pbi: int) -> int:
+        """Cria o caso já ligado à PBI (relação Tests)."""
+        ops = [{"op": "add", "path": f"/fields/{k}", "value": v} for k, v in campos.items() if v not in ("", None)]
+        url_pbi = self._url(f"wit/workItems/{int(pbi)}").split("?")[0]
+        ops.append({"op": "add", "path": "/relations/-",
+                    "value": {"rel": "Microsoft.VSTS.Common.TestedBy-Reverse", "url": url_pbi}})
+        return int(self._req("POST", self._url("wit/workitems/$Test%20Case"), json.dumps(ops).encode(),
+                             "application/json-patch+json")["id"])
+
+    def por_na_suite(self, suite: int, caso: int, configuracoes: list[int]) -> None:
+        item = {"workItem": {"id": int(caso)}}
+        if configuracoes:  # sem isto, valem as configurações padrão da suíte
+            item["pointAssignments"] = [{"configurationId": int(c)} for c in configuracoes]
+        self._api("POST", self._suite(suite), [item])
 
 
 def tamanhos_anexos(work_item: dict) -> dict[str, int]:

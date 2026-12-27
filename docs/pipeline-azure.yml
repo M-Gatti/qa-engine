@@ -1,0 +1,27 @@
+# Modelo de regressão diária no Azure Pipelines. Ainda não rodou num Azure real: confira na primeira execução.
+# Antes: 1) autorização de quem cuida do projeto; 2) grupo de variáveis "qa-regressao" com os nomes do .env,
+# marcados como secretos; 3) o harness (testes, qa.config.yaml, login) num repositório do próprio Azure.
+trigger: none
+schedules:
+  - cron: "0 9 * * 1-5"        # UTC: 06:00 em Brasília, de segunda a sexta
+    displayName: Regressão diária
+    branches: {include: [main]}
+    always: true               # roda mesmo sem commit novo
+
+pool: {vmImage: ubuntu-latest}
+variables: [{group: qa-regressao}]
+
+steps:
+  - task: UsePythonVersion@0
+    inputs: {versionSpec: "3.12"}
+  - script: pip install https://github.com/M-Gatti/qa-engine/releases/download/v0.9.0/qa_engine-0.9.0-py3-none-any.whl && npm ci && npx playwright install --with-deps chromium && qa setup
+    displayName: Preparar
+  - script: qa regressao
+    displayName: Regressão
+    env:                       # variável secreta só chega ao script se for citada aqui
+      BASE_URL: $(BASE_URL)
+      QA_ALUNO_USUARIO: $(QA_ALUNO_USUARIO)
+      QA_ALUNO_SENHA: $(QA_ALUNO_SENHA)
+  - task: PublishTestResults@2
+    condition: succeededOrFailed()
+    inputs: {testResultsFormat: JUnit, testResultsFiles: "saida/**/_regressao/**/junit.xml", testRunTitle: Regressão diária}

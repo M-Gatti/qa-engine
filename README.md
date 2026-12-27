@@ -22,6 +22,8 @@ qa status <pbi>     estado da PBI sem rodar nada (com instáveis e falhas recorr
 qa sugerir <pbi>    elemento não encontrado: o que mudou na tela, pelos mapas do explorar (só mostra)
 qa resumo [--dias N]           o período em até 15 linhas: execuções, falhas por tipo, instáveis
 qa limpar <pbi> --task <id>    plano para apagar do PC o que já está anexado na Task (e --hash para apagar)
+qa casos <pbi>      casos que passaram na última execução para o Test Plans (e --hash para publicar)
+qa importar <pbi>   casos que já estão no Test Plans para automatizar (só leitura no Azure)
 qa registrar <pbi>             plano do resultado no Test Plans (e --hash para registrar e conferir)
 qa revisao <pbi>               rascunho da IA × casos aprovados: o que o QA manteve, ajustou, descartou ou acrescentou
 qa rodar <pbi> --com-massa     gera a massa do projeto antes de executar
@@ -79,6 +81,12 @@ Cada versão nova (pyproject.toml) com os testes verdes no `main` vira uma relea
 O passo a passo de toda PBI, com quem faz cada etapa (você, script, Cursor ou Claude) e o custo de cada uma,
 está em [docs/fluxo-pbi.md](docs/fluxo-pbi.md). As regras que o Cursor segue em todo chat ficam em
 `.cursor/rules/qa-motor.mdc`, que o `qa setup` atualiza a cada versão.
+
+## Regressão
+
+PBI fechada e aprovada: `qa promover <pbi>` põe os casos que passaram em `<pasta_testes>/regressao.yaml`. `qa regressao`
+roda a lista, compara com a rodada anterior e separa falha nova de falha que já vinha. Caso promovido que não rodou conta
+como falha. Nada é gravado no Azure. `qa cobertura` lista os casos do Test Plans que ainda não têm teste.
 
 ## Quando a tela muda (qa sugerir)
 
