@@ -7,7 +7,7 @@ import os
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from .ado import AdoCliente, ErroTrava, anexos_existentes, tamanhos_anexos
+from .ado import URL_PADRAO, AdoCliente, ErroTrava, anexos_existentes, tamanhos_anexos
 from .config import Config, ErroConfig
 
 
@@ -49,14 +49,30 @@ def sha256_arquivo(p: Path) -> str:
     return h.hexdigest()
 
 
-def cliente(cfg: Config, task: int) -> AdoCliente:
+def cliente(cfg: Config, *work_items: int) -> AdoCliente:
     ado = cfg.ado or {}
     pat_env = ado.get("pat_env", "ADO_PAT")
     token = cfg.ambiente().get(pat_env, "")
     if not token:
         raise ErroConfig(f"variável {pat_env} vazia (token do Azure DevOps no .env)")
-    return AdoCliente(ado.get("url_base", "https://dev.azure.com"), ado.get("organizacao", ""),
-                      ado.get("projeto", ""), token, {int(task)})
+    return AdoCliente(ado.get("url_base", URL_PADRAO), ado.get("organizacao", ""),
+                      ado.get("projeto", ""), token, {int(i) for i in work_items})
+
+
+def hash_de(conteudo: dict) -> str:
+    return hashlib.sha256(json.dumps(conteudo, sort_keys=True, ensure_ascii=False).encode()).hexdigest()[:12]
+
+
+def conferir_hash(arq: Path, aprovado: str, refazer: str) -> None:
+    """O hash aprovado tem de ser o do último plano mostrado."""
+    if not arq.exists() or json.loads(arq.read_text(encoding="utf-8")).get("hash") != aprovado:
+        raise ErroTrava(f"hash aprovado ({aprovado}) não é o do último plano. Rode {refazer} de novo")
+
+
+def cita_ferramenta(cfg: Config, texto: str) -> list[str]:
+    """Palavras de ado.nao_citar que aparecem no texto que vai para o Azure."""
+    palavras = (cfg.ado or {}).get("nao_citar", ["qa-engine", "harness", "playwright"])
+    return [p for p in palavras if str(p).lower() in texto.lower()]
 
 
 def montar(cfg: Config, pbi: str, task: int, cli: AdoCliente | None = None) -> Plano:

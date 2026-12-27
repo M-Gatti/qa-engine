@@ -6,7 +6,7 @@ alwaysApply: true
 - Os testes moram na pasta do harness (pasta_testes do qa.config.yaml). Mesmo com o chat aberto no repo do app (por causa dos MCPs), não crie nem altere teste, config ou .env no repo do app.
 - Rode contra o ambiente publicado do qa.config.yaml (base_url). Nunca suba o app local, não use mock de login e não instale dependências do app para testar.
 - Execução é sempre pelo qa. Nunca npx playwright, npx <pacote>@<versão> nem comando montado à mão.
-  qa setup | qa perfis | qa login | qa explorar <tela> | qa novo <pbi> | qa executar <pbi> | qa rodar <pbi> | qa evidencias <pbi> | qa plano <pbi> --task <id> | qa aplicar <pbi> --hash <h> | qa casos <pbi> | qa importar <pbi> | qa registrar <pbi> | qa promover <pbi> | qa regressao | qa cobertura | qa status <pbi>
+  qa setup | qa perfis | qa login | qa explorar <tela> | qa novo <pbi> | qa executar <pbi> | qa rodar <pbi> | qa evidencias <pbi> | qa plano <pbi> --task <id> | qa aplicar <pbi> --hash <h> | qa casos <pbi> | qa baixar <pbi> | qa bug <arquivo> | qa fechar <pbi> | qa importar <pbi> | qa registrar <pbi> | qa promover <pbi> | qa regressao | qa cobertura | qa status <pbi>
 - No Windows, qa é .venv\Scripts\qa.exe da pasta do harness. Rode uma vez e leia o resumo (código 0 = ok).
 - .qa/ é do motor: não edite. Ajuste do projeto fica no qa.config.yaml, no login e na pasta de testes.
 

@@ -17,7 +17,7 @@ import yaml
 
 from . import executar as ex
 from . import relatorio as rl
-from .ado import AdoTestPlans, ErroTrava
+from .ado import URL_PADRAO, AdoTestPlans, ErroTrava
 from .config import Config, ErroConfig
 
 ARQ_PLANO = "registro.json"
@@ -35,7 +35,7 @@ def cliente(cfg: Config) -> AdoTestPlans:
     token = cfg.ambiente().get(ado.get("pat_env", "ADO_PAT"), "")
     if not token:
         raise ErroConfig(f"variável {ado.get('pat_env', 'ADO_PAT')} vazia")
-    return AdoTestPlans(ado.get("url_base", "https://dev.azure.com"), ado.get("organizacao", ""),
+    return AdoTestPlans(ado.get("url_base", URL_PADRAO), ado.get("organizacao", ""),
                         ado.get("projeto", ""), token, int(tp["plano_id"]))
 
 

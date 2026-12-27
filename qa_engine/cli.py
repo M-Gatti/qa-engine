@@ -14,6 +14,7 @@ from . import analise as an
 from . import evidencias as ev
 from . import limpar as lp
 from . import executar as ex
+from . import pbi as pb
 from . import plano as pl
 from . import relatorio as rl
 from . import revisao as rv
@@ -81,6 +82,9 @@ def cmd_novo(a) -> int:
         (pasta / ex.ARQUIVO_FILTRO).write_text(f"perfis: [{a.perfis}]\n", encoding="utf-8")
     (cfg.raiz / cfg.pasta_manual / a.pbi).mkdir(parents=True, exist_ok=True)
     print(f"criado: {ex._rel(cfg, arq)}")
+    for outra, r in pb.parecidas(cfg, a.pbi)[:3]:
+        print(f"AVISO: o texto é {r:.0%} igual ao da PBI {outra}. Prefira um spec só, em {cfg.pasta_testes}/{outra}/, "
+              "com o que muda por perfil em ESPERADO, e cite as duas PBIs nos casos")
     print(f"vídeos manuais do mobile vão em: {cfg.pasta_manual}/{a.pbi}/")
     print(f"Cursor, chat novo: @.qa/prompts/1-pbi.md PBI {a.pbi}  (depois do aprovado: @.qa/prompts/2-testes.md PBI {a.pbi})")
     return 0
@@ -98,7 +102,7 @@ def cmd_copiar(a) -> int:
         return 1
     destino.mkdir(parents=True, exist_ok=True)
     for f in origem.glob("*"):
-        if f.is_file() and f.suffix in (".ts", ".md", ".yaml") and f.name != "casos-ia.md":
+        if f.is_file() and f.suffix in (".ts", ".md", ".yaml") and f.name not in ("casos-ia.md", "comentario.md"):
             nome = f.name.replace(a.origem, a.pbi)
             (destino / nome).write_text(f.read_text(encoding="utf-8").replace(a.origem, a.pbi), encoding="utf-8")
     if a.perfis:
@@ -435,6 +439,86 @@ def cmd_casos(a) -> int:
     return 0
 
 
+def cmd_baixar(a) -> int:
+    cfg = carregar()
+    if a.limpar:
+        print(f"qa baixar: {pb.limpar(cfg, 0)} texto(s) de PBI apagado(s)")
+        return 0
+    if not a.pbi:
+        print("informe o número da PBI (ou --limpar)")
+        return 2
+    velhos, erros = pb.limpar(cfg), 0
+    if velhos:
+        print(f"{velhos} texto(s) antigo(s) apagado(s)")
+    for pbi in a.pbi:
+        try:
+            arq, campos = pb.baixar(cfg, pbi)
+            print(f"{pbi}: {campos.get('System.State', '')} | {campos.get('System.Title', '')[:80]} -> {ex._rel(cfg, arq)}")
+        except ErroApi as e:  # uma PBI com erro não impede as outras
+            erros += 1
+            print(f"{pbi}: ERRO {e}")
+    return 1 if erros else 0
+
+
+def cmd_bug(a) -> int:
+    from . import bug
+    cfg, arquivo = carregar(), Path(a.arquivo)
+    if a.hash:
+        novo, linhas = bug.aplicar(cfg, arquivo, a.hash)
+        print(f"qa bug: criado {novo}")
+        print("\n".join(linhas))
+        return 1 if any("DIVERGÊNCIA" in l for l in linhas) else 0
+    p = bug.planejar(cfg, arquivo)
+    print(f"qa bug {arquivo.name}: {p['tipo']} filho da PBI {p['pbi']} {p['titulo_pbi'][:60]} (nada foi gravado)")
+    print(f"  Título: {p['campos']['System.Title']}")
+    for rotulo, valor in p["secoes"].items():
+        print(f"  {rotulo}: {valor.strip()}")
+    print(f"  Sprint: {p['campos']['System.IterationPath']}")
+    for x in p["arquivos"]:
+        print(f"  {x['papel']}: {x['nome']}  {x['bytes'] / 1048576:.2f} MB")
+    for e in p["existentes"]:
+        print(f"  a PBI já tem: {e['id']} {e['estado']} | {e['titulo'][:80]}")
+    for b in p["bloqueios"]:
+        print(f"  BLOQUEADO: {b}")
+    if p["bloqueios"]:
+        return 2
+    print(f"para criar: qa bug {a.arquivo} --hash {p['hash']}")
+    return 0
+
+
+def cmd_fechar(a) -> int:
+    from . import fechar
+    cfg = carregar()
+    if a.hash:
+        linhas = fechar.aplicar(cfg, a.pbi, a.hash)
+        print(f"qa fechar {a.pbi}:")
+        print("\n".join(linhas))
+        return 1 if any("DIVERGÊNCIA" in l for l in linhas) else 0
+    p = fechar.planejar(cfg, a.pbi, a.task)
+    print(f"qa fechar {a.pbi} (nada foi gravado)")
+    for i in p["itens"]:
+        print(f"  {i['alvo']} {i['id']} {i['titulo'][:60]}")
+        print(f"    estado: {i['estado']}" + (f" > {i['muda']['System.State']}" if "System.State" in i["muda"] else " (fica)"))
+        resp = i["responsavel"] or "ninguém"
+        print(f"    responsável: {resp}" + (f" > {i['muda']['System.AssignedTo'] or 'ninguém'}" if "System.AssignedTo" in i["muda"]
+                                             else " (fica)") + (" | com comentário" if i["comentar"] else ""))
+    if any(i["comentar"] for i in p["itens"]):
+        print("  comentário:\n" + "\n".join(f"    {l}" for l in p["comentario"].splitlines()))
+    for c in p["citados"]:
+        print(f"  cita {c[:90]}")
+    for x in p["avisos"]:
+        print(f"  AVISO: {x}")
+    for b in p["bloqueios"]:
+        print(f"  BLOQUEADO: {b}")
+    if p["bloqueios"]:
+        return 2
+    if not any(i["muda"] or i["comentar"] for i in p["itens"]):
+        print("  nada a mudar")
+        return 0
+    print(f"para fechar: qa fechar {a.pbi} --hash {p['hash']}")
+    return 0
+
+
 def cmd_importar(a) -> int:
     from . import casos as cs, registrar as rg
     cfg = carregar()
@@ -582,6 +666,22 @@ def montar_parser() -> argparse.ArgumentParser:
     s.add_argument("pbi")
     s.add_argument("--hash", help="hash do plano aprovado")
     s.set_defaults(f=cmd_casos)
+
+    s = sub.add_parser("baixar", help="texto da PBI num arquivo local (só leitura no Azure)")
+    s.add_argument("pbi", nargs="*")
+    s.add_argument("--limpar", action="store_true", help="apaga todos os textos baixados")
+    s.set_defaults(f=cmd_baixar)
+
+    s = sub.add_parser("bug", help="cria o bug a partir de um arquivo .yaml (plano com hash)")
+    s.add_argument("arquivo")
+    s.add_argument("--hash", help="hash do plano aprovado")
+    s.set_defaults(f=cmd_bug)
+
+    s = sub.add_parser("fechar", help="comentário, estado e responsável da Task de QA e da PBI (plano com hash)")
+    s.add_argument("pbi")
+    s.add_argument("--task", type=int, help="Task de QA (padrão: a do qa plano)")
+    s.add_argument("--hash", help="hash do plano aprovado")
+    s.set_defaults(f=cmd_fechar)
 
     s = sub.add_parser("importar", help="traz casos do Test Plans para automatizar (só leitura no Azure)")
     s.add_argument("pbi")

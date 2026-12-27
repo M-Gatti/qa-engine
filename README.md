@@ -22,6 +22,9 @@ qa status <pbi>     estado da PBI sem rodar nada (com instáveis e falhas recorr
 qa sugerir <pbi>    elemento não encontrado: o que mudou na tela, pelos mapas do explorar (só mostra)
 qa resumo [--dias N]           o período em até 15 linhas: execuções, falhas por tipo, instáveis
 qa limpar <pbi> --task <id>    plano para apagar do PC o que já está anexado na Task (e --hash para apagar)
+qa baixar <pbi>...  texto da PBI em pbis/<pbi>.md (só leitura no Azure; apaga sozinho o que passou da validade)
+qa bug <arquivo>    cria o bug no formato do time, com imagem e anexos (mostra o plano; --hash para criar)
+qa fechar <pbi>     comentário, estado e responsável da Task de QA e da PBI (mostra o plano; --hash para gravar)
 qa casos <pbi>      casos que passaram na última execução para o Test Plans (e --hash para publicar)
 qa importar <pbi>   casos que já estão no Test Plans para automatizar (só leitura no Azure)
 qa registrar <pbi>             plano do resultado no Test Plans (e --hash para registrar e conferir)
@@ -191,6 +194,25 @@ Cada perfil roda num processo próprio do Playwright; os relatórios são juntad
 
 `qa registrar <pbi>` monta, a partir da última execução, um resultado por caso de teste do Azure DevOps: o ID vem do título do teste (`CT-01 ...`) e o caso do ADO de `<pasta_testes>/<pbi>/casos-ado.yaml` (`CT-01: 5001`) ou dos arquivos de casos do projeto. Failed se falhou em algum perfil; Passed se passou em todos, com o PDF e os prints do caso anexados. Passed sem evidência, caso sem mapa, sem ponto no plano ou com ponto ambíguo ficam de fora e aparecem no plano. Só o plano configurado em `ado.test_plans.plano_id` é lido e gravado; `--hash` registra, finaliza a Test Run e lê de volta resultado e anexos.
 
+## Bug e fechamento
+
+O formato fica em `ado.bug` e `ado.fechar` no `qa.config.yaml` (exemplos comentados no modelo). O arquivo do bug:
+
+```yaml
+pbi: 200
+titulo: Lista não mostra o total
+fluxo: Entrar > Home
+atual: O total não aparece.
+esperado: O total aparece no fim da lista (CA001).
+imagem: saida/200/evidencias/lista.png     # opcional; entra na seção "imagem"
+anexos: [saida/200/evidencias/*aluno*.webm] # opcional; o curinga precisa achar um arquivo só
+relacionadas: [201]                        # opcional
+```
+
+`qa bug bugs/lista.yaml` mostra o bug pronto e os que a PBI já tem, e pede ao Azure para validar os campos sem gravar. Área e sprint vêm da PBI. Um arquivo cria um bug só.
+
+`qa fechar <pbi>` lê o comentário de `<pasta_testes>/<pbi>/comentario.md`, muda a Task de QA e depois a PBI. Sem evidência na Task ou com estado que não existe no quadro, nada é gravado; se a Task falhar, a PBI não muda. O mesmo comentário não sai duas vezes.
+
 ## Massa antes da execução
 
 Casos que dependem de dado (eventos num dia, por exemplo) ficam estáveis quando a massa é criada a cada execução. Com `massa.comando` no `qa.config.yaml`, `qa rodar <pbi> --com-massa` roda o comando antes, com `QA_PBI`, `QA_PERFIS` e `QA_MASSA_SAIDA`; se ele não gravar o json, nada é executado.
@@ -237,6 +259,9 @@ As fontes do painel (Source Serif 4, IBM Plex Sans, JetBrains Mono) ficam em `.g
 | Atualização da Task com `test /rev`: se alguém mexeu na Task depois da leitura, nada é gravado | `ado.ligar_anexos` |
 | `aplicar` refaz o plano do disco e da Task: hash diferente, arquivo trocado ou plano já aplicado param tudo | `plano.aplicar` |
 | Leitura de volta: anexo que não aparece na Task, ou com tamanho diferente, vira DIVERGÊNCIA e código 1 | `plano.aplicar` |
+| `qa bug` e `qa fechar` só gravam com o hash do plano mostrado, e refazem o plano antes | `bug.aplicar`, `fechar.aplicar` |
+| Texto que cita palavra de `ado.nao_citar` não vai para o Azure | `plano.cita_ferramenta` |
+| Nenhum valor de projeto (organização, plano, URL, estado, perfil) no código | `tests/test_baixar_bug_fechar.py` |
 | Execução com falha: evidência com `_REPROVADO` no nome e no PDF; o plano avisa | `evidencias.gerar` |
 
 ## Demo (sem dado real)

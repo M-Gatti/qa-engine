@@ -10,6 +10,9 @@ import urllib.request
 
 API = "7.1"
 METODOS_PERMITIDOS = {"GET", "POST", "PATCH"}
+URL_PADRAO = "https://dev.azure.com"  # o serviço da Microsoft; ado.url_base troca (servidor próprio)
+FILHO_DE = "System.LinkTypes.Hierarchy-Reverse"
+RELACIONADO = "System.LinkTypes.Related"
 
 
 class ErroTrava(Exception):
@@ -94,6 +97,44 @@ class AdoCliente:
         if comentario:
             ops.append({"op": "add", "path": "/fields/System.History", "value": comentario})
         return self._req("PATCH", self._url(f"wit/workitems/{int(wi)}"), json.dumps(ops).encode(), "application/json-patch+json")
+
+    def ligados(self, wi: int) -> list[dict]:
+        """Itens ligados a um work item liberado, já com os campos. Só leitura; o que a conta não enxerga fica fora."""
+        ids = [int(u) for r in self.work_item(wi).get("relations") or []
+               if "/workitems/" in r["url"].lower() and (u := r["url"].rsplit("/", 1)[-1]).isdigit()]
+        achados = []
+        for i in range(0, len(ids), 200):  # limite da API por chamada
+            url = self._url("wit/workitems", ids=",".join(map(str, ids[i:i + 200])), errorPolicy="omit")
+            achados += [w for w in self._req("GET", url).get("value", []) if w]
+        return achados
+
+    def estados(self, tipo: str) -> list[str]:
+        dados = self._req("GET", self._url(f"wit/workitemtypes/{urllib.parse.quote(tipo)}/states"))
+        return [e["name"] for e in dados.get("value", [])]
+
+    def atualizar(self, wi: int, campos: dict, rev: int) -> dict:
+        """rev: se alguém mexeu no item depois da leitura, nada é gravado. Valor vazio limpa o campo."""
+        self._checar_wi(wi)
+        ops = [{"op": "test", "path": "/rev", "value": int(rev)}]
+        ops += [{"op": "add", "path": f"/fields/{k}", "value": v} for k, v in campos.items()]
+        return self._req("PATCH", self._url(f"wit/workitems/{int(wi)}"), json.dumps(ops).encode(), "application/json-patch+json")
+
+    def _criar(self, tipo: str, campos: dict, relacoes: list[tuple[str, int]], **params) -> int:
+        ops = [{"op": "add", "path": f"/fields/{k}", "value": v} for k, v in campos.items() if v not in ("", None)]
+        ops += [{"op": "add", "path": "/relations/-",
+                 "value": {"rel": rel, "url": self._url(f"wit/workItems/{int(wi)}").split("?")[0]}} for rel, wi in relacoes]
+        url = self._url(f"wit/workitems/${urllib.parse.quote(tipo)}", **params)
+        return int(self._req("POST", url, json.dumps(ops).encode(), "application/json-patch+json").get("id") or 0)
+
+    def criar_item(self, tipo: str, campos: dict, relacoes: list[tuple[str, int]], so_validar: bool = False) -> int:
+        """Só liga a work item liberado. so_validar: o Azure confere campos e regras e não grava nada."""
+        for _, wi in relacoes:
+            self._checar_wi(wi)
+        if so_validar:
+            return self._criar(tipo, campos, relacoes, validateOnly="true")
+        novo = self._criar(tipo, campos, relacoes)
+        self.liberados.add(novo)
+        return novo
 
 
 class AdoTestPlans(AdoCliente):
@@ -187,12 +228,7 @@ class AdoTestPlans(AdoCliente):
 
     def criar_caso(self, campos: dict, pbi: int) -> int:
         """Cria o caso já ligado à PBI (relação Tests)."""
-        ops = [{"op": "add", "path": f"/fields/{k}", "value": v} for k, v in campos.items() if v not in ("", None)]
-        url_pbi = self._url(f"wit/workItems/{int(pbi)}").split("?")[0]
-        ops.append({"op": "add", "path": "/relations/-",
-                    "value": {"rel": "Microsoft.VSTS.Common.TestedBy-Reverse", "url": url_pbi}})
-        return int(self._req("POST", self._url("wit/workitems/$Test%20Case"), json.dumps(ops).encode(),
-                             "application/json-patch+json")["id"])
+        return self._criar("Test Case", campos, [("Microsoft.VSTS.Common.TestedBy-Reverse", pbi)])
 
     def por_na_suite(self, suite: int, caso: int, configuracoes: list[int]) -> None:
         item = {"workItem": {"id": int(caso)}}
