@@ -126,6 +126,10 @@ class Handler(BaseHTTPRequestHandler):
                 return self._json(500, {"message": "caiu"})
             ESTADO["suites"][int(m.group(1))] += [i["workItem"]["id"] for i in corpo]
             ESTADO["ultima_suite"] = corpo
+            for i in corpo:  # caso que entra na suíte ganha um ponto de teste, como no Azure
+                caso = i["workItem"]["id"]
+                ESTADO["pontos"].append({"id": 8000 + caso, "testCase": {"id": str(caso)}, "testPlan": {"id": "900"},
+                                         "configuration": {"name": "Web"}})
             return self._json(200, {"value": []})
         m = re.match(r"^/[^/]+/[^/]+/_apis/wit/workitems/\$([^/]+)$", u.path)
         if m:

@@ -37,3 +37,40 @@ jobs:
           name: saida-demo
           path: /tmp/pytest-of-*/**/saida/
           retention-days: 7
+
+  # Prova do zero: o wheel instalado num ambiente limpo leva uma pasta vazia até a regressão, contra uma cópia da loja de
+  # treino (OWASP Juice Shop, MIT). Nada de cliente roda aqui.
+  do-zero:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      loja:
+        image: bkimminich/juice-shop:v20.5.0
+        ports: ["3000:3000"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Instala o wheel num ambiente limpo
+        run: |
+          pip install -q pytest
+          pip wheel -q --no-deps -w dist .
+          python -m venv /tmp/limpo && /tmp/limpo/bin/pip install -q dist/*.whl
+      - name: Espera a loja
+        run: curl -fsS --retry 60 --retry-delay 2 --retry-all-errors http://127.0.0.1:3000/rest/admin/application-version
+      - name: Da pasta vazia à regressão
+        env:
+          QA_LOJA: http://127.0.0.1:3000
+          QA_BIN: /tmp/limpo/bin/qa
+        run: python -m pytest -q -s tests/test_do_zero.py
+      - name: Guarda a saída se falhar
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: saida-do-zero
+          path: /tmp/pytest-of-*/**/saida/
+          retention-days: 7
