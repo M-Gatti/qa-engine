@@ -1,0 +1,9 @@
+pbi: 300
+titulo: Cesta mostra quantidade maior que a adicionada
+ambiente: TREINO
+fluxo: |
+  Entrar > Lista de produtos
+  Adicionar um produto e abrir a cesta
+atual: A cesta mostra quantidade 2.
+esperado: A cesta mostra quantidade 1 (CA002).
+anexos: saida/300/evidencias/300_resumo_*_REPROVADO.pdf

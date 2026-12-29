@@ -1,0 +1,21 @@
+# Prova do zero (spec 0055, C): tudo o que um projeto novo precisa além do qa setup está nesta pasta.
+# Alvo: OWASP Juice Shop (licença MIT) numa cópia local. O Azure é o falso, em demo/fake_ado.py.
+projeto: do-zero
+base_url_env: BASE_URL
+sessao_validade_horas: 5          # o token da loja vale 6 h
+perfis:
+  - {nome: cliente, usuario_env: QA_CLIENTE_USUARIO, senha_env: QA_CLIENTE_SENHA}
+  - {nome: administrador, usuario_env: QA_ADMIN_USUARIO, senha_env: QA_ADMIN_SENHA}
+ado:
+  url_base: http://127.0.0.1:8767
+  organizacao: demo
+  projeto: loja
+  pat_env: ADO_PAT
+  prefixo_titulo: "[QA]"
+  bug:
+    titulo: "[{ambiente}] {titulo}"
+    secoes: {fluxo: Fluxo, atual: Resultado atual, esperado: Resultado esperado}
+  fechar:
+    task: {estado: Feita, comentario: true}
+    pbi: {estado: Liberada, responsavel: ""}
+  test_plans: {plano_id: 900, configuracao: Web, suites: {loja: 11}}

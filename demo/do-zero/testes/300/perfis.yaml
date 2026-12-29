@@ -1,0 +1,3 @@
+perfis: [cliente, administrador]
+cliente: {exceto: [CT-04]}
+administrador: {exceto: [CT-02, CT-05]}

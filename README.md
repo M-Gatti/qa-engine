@@ -275,6 +275,13 @@ cp -r demo/projeto /tmp/demo && cp demo/projeto/env.demo /tmp/demo/.env && cd /t
 qa setup && qa login && qa rodar DEMO-1 && qa plano DEMO-1 --task 101
 ```
 
+## Prova do zero
+
+O job `do-zero`, em todo PR, instala o wheel num ambiente limpo e leva uma pasta vazia do `qa setup` até a regressão, contra uma
+cópia local do OWASP Juice Shop e o Azure falso: baixar, novo, login, rodar, anexar, Test Plans, fechar, promover, regressão e bug.
+O projeto usado está em `demo/do-zero` e serve de exemplo: configuração, login, casos e testes, sem script.
+Perto do fim, `demo/loja_com_defeito.py` planta um defeito na resposta da loja, e a regressão tem de acusar só o caso afetado.
+
 ## Testes
 
 ```bash
